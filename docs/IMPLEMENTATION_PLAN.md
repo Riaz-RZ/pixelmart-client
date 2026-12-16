@@ -919,6 +919,8 @@ Each phase ends green (build passes, route reachable, states verified) and maps 
 
 ## 22. Related documents
 
+- [`AGENTS.md`](../AGENTS.md) — working rules for agents/devs building this repo (derived from this plan).
+
 - [`docs/ROUTE_MAP.md`](./ROUTE_MAP.md) — routes, layouts, guards, nav matrix, endpoint map.
 - [`docs/DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) — brand, tokens, component & layout guidelines.
 - [`docs/OPEN_QUESTIONS.md`](./OPEN_QUESTIONS.md) — saved backend questions with status.
