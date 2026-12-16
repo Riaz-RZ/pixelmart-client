@@ -707,6 +707,11 @@ Order stays `pending`. Explains nothing was charged, "Return to cart" + "Keep br
 
 ## 14. Design system, theming and responsiveness
 
+> 🎨 **Full visual spec: [`docs/DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md)** — brand identity
+> ("Ink & Ember"), complete token palette, typography/spacing scales, and per-component
+> guidelines for buttons, cards, forms, tables, badges, navigation and all three dashboards.
+> This section covers only the technical wiring.
+
 - Tailwind 4 CSS-first tokens in `globals.css`: `--background`, `--card`, `--foreground`,
   `--muted`, `--border`, `--primary`, `--accent`, `--destructive`, `--ring`, radius vars —
   wired to shadcn's `:root` / `.dark` variables; `@custom-variant dark (&:is(.dark *))`.
@@ -915,6 +920,8 @@ Each phase ends green (build passes, route reachable, states verified) and maps 
 ## 22. Related documents
 
 - [`docs/ROUTE_MAP.md`](./ROUTE_MAP.md) — routes, layouts, guards, nav matrix, endpoint map.
+- [`docs/DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) — brand, tokens, component & layout guidelines.
+- [`docs/OPEN_QUESTIONS.md`](./OPEN_QUESTIONS.md) — saved backend questions with status.
 - `../pixelmart-server/docs/API_CONTRACT.md` — 78-endpoint contract (source of truth).
 - `../pixelmart-server/docs/openapi.yaml` — machine-readable OpenAPI 3.0.3.
 - `../pixelmart-server/docs/DATABASE_SCHEMA.md` — six collections, projections, indexes.
