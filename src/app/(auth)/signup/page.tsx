@@ -47,7 +47,7 @@ export default function SignupPage() {
 
     toast.success("Account created — welcome to PixelMart.");
     // Session cookie is set; warm the JWT and land on the buyer dashboard.
-    await getJwtToken().catch(() => null);
+    await getJwtToken({ force: true }).catch(() => null);
     router.replace("/dashboard");
     // `pending` stays true — the page is navigating away.
   }

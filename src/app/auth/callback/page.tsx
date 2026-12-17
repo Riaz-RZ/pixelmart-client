@@ -41,7 +41,7 @@ export default function AuthCallbackPage() {
       }
 
       // Warm the JWT (best effort — it mints lazily on first API call too).
-      await getJwtToken().catch(() => null);
+      await getJwtToken({ force: true }).catch(() => null);
       if (cancelled) return;
 
       const role = isRole(data.user.role) ? data.user.role : "buyer";

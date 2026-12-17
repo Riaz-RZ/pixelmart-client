@@ -13,10 +13,18 @@ import { authClient } from "@/lib/auth-client";
  */
 
 const TOKEN_EXPIRY_BUFFER_MS = 30_000;
+/**
+ * "No session" is cached this long so guest pages don't stampede
+ * `GET /api/auth/token` with one 401 per API call. Any auth-state change
+ * (`clearJwtToken`, sign-out, hard 401) drops it immediately, and a
+ * sign-in after the window simply mints fresh.
+ */
+const NO_SESSION_TTL_MS = 5_000;
 
 let cachedToken: { value: string; expiresAt: number } | null = null;
 let tokenRequest: Promise<string | null> | null = null;
 let authStateVersion = 0;
+let noSessionUntil = 0;
 
 /** Decodes `exp` (seconds) from the JWT payload. Throws on a malformed token. */
 function getTokenExpiration(token: string): number {
@@ -52,8 +60,15 @@ async function requestJwtToken(version: number): Promise<string | null> {
   );
 
   if (error) {
-    // No session — "not signed in", not a failure.
-    if (error.status === 401) return null;
+    // No session — "not signed in", not a failure. Cached briefly so
+    // guests don't fire one 401 per API call; skipped if the auth state
+    // changed while this mint was in flight.
+    if (error.status === 401) {
+      if (version === authStateVersion) {
+        noSessionUntil = Date.now() + NO_SESSION_TTL_MS;
+      }
+      return null;
+    }
     throw new Error(error.message || "Failed to retrieve an API token.");
   }
   if (!data?.token) {
@@ -76,7 +91,9 @@ async function requestJwtToken(version: number): Promise<string | null> {
 }
 
 /** Returns a valid API JWT, minting one on demand. `null` = no session. */
-export async function getJwtToken(): Promise<string | null> {
+export async function getJwtToken(
+  opts: { force?: boolean } = {},
+): Promise<string | null> {
   // Server components never hold a session cookie of their own.
   if (typeof window === "undefined") return null;
 
@@ -86,6 +103,9 @@ export async function getJwtToken(): Promise<string | null> {
   ) {
     return cachedToken.value;
   }
+  // `force` skips the no-session cache — used right after sign-in/sign-up,
+  // when the session cookie just changed and the cache is stale by def.
+  if (!opts.force && Date.now() < noSessionUntil) return null;
 
   const request = tokenRequest ?? requestJwtToken(authStateVersion);
   tokenRequest = request;
@@ -102,4 +122,5 @@ export function clearJwtToken(): void {
   authStateVersion += 1;
   cachedToken = null;
   tokenRequest = null;
+  noSessionUntil = 0;
 }

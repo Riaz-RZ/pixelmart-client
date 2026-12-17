@@ -109,6 +109,8 @@ pixelmart-client/
     │   ├── not-found.tsx                  # 404 page
     │   ├── robots.ts  sitemap.ts
     │   ├── api/auth/[...all]/route.ts     # Better Auth handler (ONLY Next API route)
+    │   ├── dev/verify/page.tsx            # dev-only: error-map gallery + contract smoke
+    │   │                                   #  (404s when NODE_ENV=production)
     │   ├── (auth)/
     │   │   ├── layout.tsx                 # centred card shell (signed-in → dashboard root)
     │   │   ├── login/page.tsx
@@ -175,7 +177,9 @@ pixelmart-client/
     │   ├── session.ts                    # getSession / requireAuth / requireCapability
     │   ├── guards.tsx                    # <RoleGuard> Suspense wrapper (cohort pattern)
     │   ├── jwt-token.ts                  # JWT cache + expiry buffer + clear (cohort pattern)
-    │   ├── api.ts                        # apiFetch<T> — envelope, 401 retry, ApiError
+    │   ├── api.ts                        # apiFetch<T> — envelope, 401 retry, ApiError,
+    │   │                                 #  mock seam (NEXT_PUBLIC_USE_MOCKS)
+    │   ├── error-map.ts                  # §13.1 code → copy: describeApiError(unknown)
     │   ├── rbac.ts                       # ROLES, capabilities, nav builders
     │   ├── constants.ts                  # categories, fileTypes, sorts, limits (mirror of API)
     │   ├── format.ts                     # money / date / fileSize / plural helpers
@@ -186,6 +190,11 @@ pixelmart-client/
     │   │   ├── products.ts  reviews.ts  sellers.ts
     │   │   ├── orders.ts  downloads.ts  wishlist.ts  users.ts
     │   │   ├── seller.ts  admin.ts  stats.ts  ai.ts
+    │   ├── mocks/
+    │   │   ├── index.ts                  # mockFetch — contract adapter, real Response
+    │   │   ├── routes.ts                 # route table (literals before :params)
+    │   │   ├── db.ts                     # in-memory state, JWT-sub identity, projections
+    │   │   └── fixtures.ts               # deterministic seed users/products/reviews
     │   └── utils.ts                      # cn()
     ├── store/
     │   └── cart.ts                       # Zustand + persist(localStorage)
@@ -224,6 +233,8 @@ pixelmart-client/
     │   ├── states/
     │   │   ├── empty-state.tsx  error-state.tsx  not-found-state.tsx
     │   │   ├── skeleton-grid.tsx  skeleton-table.tsx  spinner.tsx
+    │   ├── dev/
+    │   │   └── verify-panel.tsx          # /dev/verify: §13.1 gallery + smoke checks
     │   └── motion/
     │       ├── fade-up.tsx  stagger.tsx  reveal.tsx   # tiny wrappers, one API
     └── types/
@@ -286,8 +297,17 @@ Behaviour:
 7. `Retry-After` header on 429 is captured into `ApiError.retryAfter`.
 
 Convenience wrappers: `apiGet`, `apiPost`, `apiPatch`, `apiDelete` (cohort names preserved).
-Because everything sits behind `apiFetch`, a `NEXT_PUBLIC_USE_MOCKS=1` adapter can be
-injected while the backend is still design-only (B1) — same call sites, no rewrite later.
+
+**Mock adapter (implemented, Phase 2):** when `NEXT_PUBLIC_USE_MOCKS=1`, `request()`
+dynamically imports `lib/mocks/**` instead of calling `fetch`. The adapter answers with
+**real `Response`s**, so envelope/error parsing below stays single-path — call sites cannot
+tell mock from Express, and turning mocks off is the only change needed when the backend
+exists. Mock identity comes only from the Better Auth JWT `sub` (fixture users match by id;
+real signups synthesize a buyer profile — signup always forces `buyer`, §7.1). Any mock URL
+may carry `__mockError=<code|status>` to force a §4.3 error (429 includes `Retry-After`;
+`NETWORK_ERROR` throws since a Response can't carry status 0) — used by the dev harness.
+Phase 2 covers public catalog + identity endpoints (§6.3, §6.7–6.9, featured reviews);
+seller/admin/AI/orders sections land with their phases. `apiServer` (§5.3) uses the same seam.
 
 ### 5.3 Server-side read helpers (Server Components)
 
@@ -298,7 +318,9 @@ export async function apiServerAuth<T>(path: string): Promise<T>   // mints JWT 
 ```
 
 Used by public pages. `notFound()` is thrown when the API answers `404 NOT_FOUND` — this is
-how a non-approved product becomes a real 404 page.
+how a non-approved product becomes a real 404 page. With `NEXT_PUBLIC_USE_MOCKS=1` the
+helper serves from the same `lib/mocks/**` adapter as `apiFetch` (plan §5.2), so SSR pages
+work while Express is design-only.
 
 ---
 

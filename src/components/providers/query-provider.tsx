@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { ApiError } from "@/lib/api";
+import { isClientFault } from "@/lib/api";
 
 /**
- * TanStack Query root (plan §6). staleTime 60s per plan; 4xx are never
- * retried (they're deterministic), transient 5xx/network retry twice.
+ * TanStack Query root (plan §6.4): staleTime 60s, gcTime 5min (library
+ * default), 4xx client faults never retried, transient failures retried
+ * twice. Window-focus refetch is off globally — tables opt in per-query
+ * only where wanted; the payment poller opts in explicitly (Phase 5).
  */
 export function QueryProvider({ children }: { children: React.ReactNode }) {
   const [client] = useState(createQueryClient);
@@ -20,12 +22,8 @@ function createQueryClient() {
     defaultOptions: {
       queries: {
         staleTime: 60_000,
-        retry: (failureCount, error) => {
-          if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
-            return false;
-          }
-          return failureCount < 2;
-        },
+        refetchOnWindowFocus: false,
+        retry: (failureCount, error) => !isClientFault(error) && failureCount < 2,
       },
     },
   });

@@ -37,6 +37,18 @@ export type ApiRequestInit = Omit<RequestInit, "body"> & {
   retried?: boolean;
 };
 
+/**
+ * Client-fault statuses are deterministic — TanStack Query never retries
+ * them (plan §6.4). Everything else (0 network, 408, 5xx) may retry.
+ */
+const CLIENT_FAULT_STATUSES: ReadonlySet<number> = new Set([
+  400, 401, 403, 404, 409, 429,
+]);
+
+export function isClientFault(error: unknown): boolean {
+  return error instanceof ApiError && CLIENT_FAULT_STATUSES.has(error.status);
+}
+
 async function toApiError(res: Response): Promise<ApiError> {
   let body: ApiErrorBody | undefined;
   try {
@@ -58,20 +70,6 @@ async function toApiError(res: Response): Promise<ApiError> {
 }
 
 async function request<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
-  if (env.useMocks) {
-    // Mock seam (plan §5.2): the contract mock adapter lands with the data
-    // phase. Until then, fail loudly instead of silently hitting a backend
-    // that may not exist yet.
-    throw new ApiError(
-      0,
-      "MOCKS_NOT_IMPLEMENTED",
-      "NEXT_PUBLIC_USE_MOCKS=1, but the mock adapter ships in a later phase.",
-    );
-  }
-  if (!env.apiUrl) {
-    throw new ApiError(0, "CONFIG_ERROR", "NEXT_PUBLIC_API_URL is not set.");
-  }
-
   const { body, headers, retried, ...rest } = init;
   const requestHeaders = new Headers(headers);
   requestHeaders.set("Accept", "application/json");
@@ -81,16 +79,32 @@ async function request<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
   if (jwt) requestHeaders.set("Authorization", `Bearer ${jwt}`);
 
   let res: Response;
-  try {
-    res = await fetch(`${env.apiUrl}${path}`, {
-      ...rest,
+  if (env.useMocks) {
+    // Mock seam (plan §5.2): the contract adapter answers with real
+    // `Response`s so the envelope/error parsing below stays single-path
+    // (same fidelity as talking to Express). Dynamically imported so the
+    // fixtures never load when `NEXT_PUBLIC_USE_MOCKS` is off.
+    const { mockFetch } = await import("@/lib/mocks");
+    res = await mockFetch(path, {
+      method: rest.method ?? "GET",
+      body,
       headers: requestHeaders,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      cache: rest.cache ?? "no-store",
-      credentials: "include",
     });
-  } catch {
-    throw new ApiError(0, "NETWORK_ERROR", "Cannot reach the PixelMart API.");
+  } else {
+    if (!env.apiUrl) {
+      throw new ApiError(0, "CONFIG_ERROR", "NEXT_PUBLIC_API_URL is not set.");
+    }
+    try {
+      res = await fetch(`${env.apiUrl}${path}`, {
+        ...rest,
+        headers: requestHeaders,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        cache: rest.cache ?? "no-store",
+        credentials: "include",
+      });
+    } catch {
+      throw new ApiError(0, "NETWORK_ERROR", "Cannot reach the PixelMart API.");
+    }
   }
 
   // 401: drop the cached JWT, mint a fresh one and retry exactly once

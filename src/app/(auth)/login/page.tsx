@@ -49,7 +49,7 @@ export default function LoginPage() {
     }
 
     // Warm the JWT so the first dashboard request doesn't wait (plan §7.2).
-    await getJwtToken().catch(() => null);
+    await getJwtToken({ force: true }).catch(() => null);
     router.replace(next ?? "/dashboard");
     // `pending` stays true — the page is navigating away.
   }

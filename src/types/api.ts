@@ -13,10 +13,10 @@ export type ApiErrorBody = {
   data?: unknown;
 };
 
-/** Known error codes from the contract; unknown codes still pass through. */
+/** Known error codes from the contract (§4.3); unknown codes still pass through. */
 export type ErrorCode =
   | "VALIDATION_ERROR"
-  | "UNAUTHORIZED"
+  | "UNAUTHENTICATED"
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "CONFLICT"

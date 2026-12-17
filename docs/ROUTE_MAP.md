@@ -50,6 +50,7 @@ Roles are never decided here (no DB in the proxy); layouts stay authoritative.
 | segment `loading.tsx` | `(root)/loading.tsx`, `dashboard/loading.tsx`, `products/[id]/loading.tsx` | Route-matched skeletons | L |
 | `/robots` | `src/app/robots.ts` | Sitemap + allow public, disallow `/dashboard`, `/checkout` | — |
 | `/sitemap` | `src/app/sitemap.ts` | Static routes + top product URLs from the API | — |
+| `/dev/verify` | `src/app/dev/verify/page.tsx` | **Dev-only** (404s in production): §13.1 error-map gallery + live contract smoke through `apiFetch` — plan §13.1 acceptance, R2 smoke per phase | E |
 
 ---
 
@@ -260,6 +261,11 @@ disagree.
 
 Unused by design: the optional persisted-cart endpoints (§6.5) and `PATCH /api/seller/products/{id}/versions`
 is wired but optional. Everything else in the 78-endpoint contract is mapped to a route above.
+
+**Mock adapter coverage** (`NEXT_PUBLIC_USE_MOCKS=1`, plan §5.2): Phase 2 serves §6.3
+(`GET/PATCH /api/users/me`), §6.7, §6.8, §6.9 and the featured subset of §6.13 through
+`lib/mocks/**` — everything `/dev/verify` smoke-tests. Remaining sections are added to the
+route table with their phases.
 
 ---
 
