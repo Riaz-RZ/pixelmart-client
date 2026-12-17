@@ -17,6 +17,7 @@ import {
 } from "@/lib/mocks/db";
 import type {
   CatalogSort,
+  Order,
   Product,
   Review,
   ReviewSort,
@@ -429,7 +430,8 @@ function byIdsHandler(ctx: MockCtx): MockResult {
 type CheckoutItem = { productId?: unknown; quantity?: unknown };
 type CheckoutBody = { items?: unknown; couponCode?: unknown };
 
-const mockCheckoutSessions = new Map<string, number>();
+const mockCheckoutSessions = new Map<string, { createdAt: number; orderId: string }>();
+const mockOrders: Order[] = [];
 let mockOrderSequence = 0;
 
 function checkoutHandler(ctx: MockCtx): MockResult {
@@ -508,12 +510,53 @@ function checkoutHandler(ctx: MockCtx): MockResult {
   mockOrderSequence += 1;
   const orderNo = `PM-MOCK${String(mockOrderSequence).padStart(4, "0")}`;
   const sessionId = `cs_mock_${Date.now()}_${mockOrderSequence}`;
-  mockCheckoutSessions.set(sessionId, Date.now());
+  const now = new Date().toISOString();
+  const orderId = `675f40cc2b3c4d5e6f7a8e${String(mockOrderSequence).padStart(2, "0")}`;
+  mockCheckoutSessions.set(sessionId, { createdAt: Date.now(), orderId });
+  mockOrders.push({
+    _id: orderId,
+    orderNo,
+    buyerId: user._id,
+    buyerName: user.name,
+    buyerEmail: user.email,
+    items: items.map((item) => {
+      const product = getDb().products.find((candidate) => candidate._id === item.productId);
+      return {
+        productId: item.productId,
+        title: product?.name ?? "Product",
+        thumbnail: product?.thumbnail ?? "",
+        category: product?.category ?? "other",
+        sellerId: product?.sellerId ?? "",
+        sellerName: product?.sellerName ?? "Seller",
+        unitPrice: item.unitPrice,
+        unitPricePaid: item.unitPricePaid,
+        quantity: item.quantity,
+        commissionAmount: item.commissionAmount,
+        netAmount: item.netAmount,
+      };
+    }),
+    subtotal,
+    discountTotal,
+    total,
+    currency: "usd",
+    status: "pending",
+    payment: {
+      gateway: "stripe",
+      status: "pending",
+      amount: total,
+      currency: "usd",
+      transactionId: "",
+      validatedAt: null,
+      failureReason: "",
+    },
+    createdAt: now,
+    updatedAt: now,
+  });
 
   return {
     data: {
       order: {
-        _id: `675f40cc2b3c4d5e6f7a8e${String(mockOrderSequence).padStart(2, "0")}`,
+        _id: orderId,
         orderNo,
         status: "pending",
         subtotal,
@@ -535,11 +578,109 @@ function paymentStatusHandler(ctx: MockCtx): MockResult {
     throw validationError("sessionId is required.");
   }
 
-  const createdAt = mockCheckoutSessions.get(sessionId);
-  if (createdAt === undefined) {
+  const session = mockCheckoutSessions.get(sessionId);
+  if (session === undefined) {
     return { data: { recorded: false } };
   }
-  return { data: { recorded: Date.now() - createdAt >= 2500 } };
+  const recorded = Date.now() - session.createdAt >= 2500;
+  if (recorded) {
+    const order = mockOrders.find((item) => item._id === session.orderId);
+    if (order && order.status !== "paid") {
+      order.status = "paid";
+      order.payment.status = "paid";
+      order.payment.transactionId = `txn_mock_${session.orderId.slice(-6)}`;
+      order.payment.validatedAt = new Date().toISOString();
+      order.updatedAt = new Date().toISOString();
+    }
+  }
+  return { data: { recorded } };
+}
+
+/* ------------------------------------------------------------------ *
+ * Buyer dashboard and purchases
+ * ------------------------------------------------------------------ */
+
+function buyerStatsHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "buyer") {
+    throw new ApiError(403, "FORBIDDEN", "Only buyer accounts can view purchase stats.");
+  }
+  const own = mockOrders.filter((order) => order.buyerId === user._id);
+  const paid = own.filter((order) => order.payment.status === "paid");
+  const purchasedProducts = new Set(
+    paid.flatMap((order) => order.items.map((item) => item.productId)),
+  ).size;
+  const reviewsCount = getDb().reviews.filter(
+    (review) =>
+      review.status === "active" &&
+      ((review.buyerId !== undefined && review.buyerId === user._id) ||
+        review.buyerName === user.name),
+  ).length;
+  const recentPurchases = own
+    .slice()
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 5)
+    .map((order) => ({
+      orderNo: order.orderNo,
+      createdAt: order.createdAt,
+      total: order.total,
+      paymentStatus: order.payment.status,
+      orderStatus: order.status,
+      itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+    }));
+
+  return {
+    data: {
+      overview: {
+        totalPurchases: paid.length,
+        totalSpent: paid.reduce((sum, order) => sum + order.total, 0),
+        purchasedProducts,
+        totalReviews: reviewsCount,
+      },
+      recentPurchases,
+    },
+  };
+}
+
+function ownOrdersHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "buyer") {
+    throw new ApiError(403, "FORBIDDEN", "Only buyer accounts can view purchases.");
+  }
+  const status = ctx.query.get("status");
+  if (
+    status !== null &&
+    !["pending", "paid", "failed", "cancelled"].includes(status)
+  ) {
+    throw validationError("Unknown order status.");
+  }
+
+  const { page, limit } = parsePaging(ctx.query, DEFAULT_PAGE_SIZES.buyerLists);
+  let own = mockOrders.filter((order) => order.buyerId === user._id);
+  if (status) own = own.filter((order) => order.status === status);
+  own = own.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const { rows, total, totalPages } = paginate(own, page, limit);
+  return {
+    data: {
+      orders: rows,
+      pagination: { total, page, limit, totalPages },
+    },
+  };
+}
+
+function ownOrderDetailHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "buyer") {
+    throw new ApiError(403, "FORBIDDEN", "Only buyer accounts can view purchases.");
+  }
+  const id = ctx.params.id;
+  const order = mockOrders.find(
+    (item) =>
+      item.buyerId === user._id &&
+      (item._id === id || item.orderNo === id),
+  );
+  if (!order) throw notFound("Order not found.");
+  return { data: { order } };
 }
 
 /* ------------------------------------------------------------------ *
@@ -865,6 +1006,8 @@ export const mockRoutes: MockRoute[] = [
   { method: "GET", pattern: "/api/sellers/:id", handler: sellerDetailHandler },
   { method: "GET", pattern: "/api/reviews/featured", handler: featuredReviewsHandler },
   { method: "POST", pattern: "/api/orders/checkout", handler: checkoutHandler },
+  { method: "GET", pattern: "/api/orders", handler: ownOrdersHandler },
+  { method: "GET", pattern: "/api/orders/:id", handler: ownOrderDetailHandler },
   { method: "GET", pattern: "/api/payments/status", handler: paymentStatusHandler },
   { method: "GET", pattern: "/api/users/me/wishlist", handler: wishlistListHandler },
   { method: "POST", pattern: "/api/users/me/wishlist", handler: wishlistAddHandler },
@@ -875,6 +1018,7 @@ export const mockRoutes: MockRoute[] = [
   { method: "PATCH", pattern: "/api/reviews/:id", handler: patchReviewHandler },
   { method: "DELETE", pattern: "/api/reviews/:id", handler: deleteReviewHandler },
   { method: "GET", pattern: "/api/users/me", handler: meHandler },
+  { method: "GET", pattern: "/api/users/me/stats", handler: buyerStatsHandler },
   { method: "PATCH", pattern: "/api/users/me", handler: patchMeHandler },
   { method: "GET", pattern: "/api/seller-applications/me", handler: applicationStatusHandler },
 ];

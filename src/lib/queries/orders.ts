@@ -1,6 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { apiGet, apiPost } from "@/lib/api";
+import type { Pagination } from "@/types/api";
+import type {
+  BuyerStats,
+  Order,
+  OrderStatus,
+} from "@/types/models";
 import { queryKeys } from "@/lib/queries/keys";
 
 export type CheckoutInput = {
@@ -39,5 +45,34 @@ export function usePaymentStatus(sessionId: string, enabled = true) {
     enabled: enabled && Boolean(sessionId),
     refetchInterval: (query) =>
       query.state.data?.recorded ? false : 2500,
+  });
+}
+
+export function useBuyerStats() {
+  return useQuery({
+    queryKey: queryKeys.users.stats,
+    queryFn: () => apiGet<BuyerStats>("/api/users/me/stats"),
+  });
+}
+
+export function useOrders(page = 1, status?: OrderStatus) {
+  const search = new URLSearchParams({ page: String(page), limit: "10" });
+  if (status) search.set("status", status);
+  return useQuery({
+    queryKey: queryKeys.orders.list({ page, limit: 10, status }),
+    queryFn: () =>
+      apiGet<{ orders: Order[]; pagination: Pagination }>(
+        `/api/orders?${search.toString()}`,
+      ),
+  });
+}
+
+export function useOrderDetail(id: string) {
+  return useQuery({
+    queryKey: queryKeys.orders.detail(id),
+    queryFn: () =>
+      apiGet<{ order: Order }>(
+        `/api/orders/${encodeURIComponent(id)}`,
+      ),
   });
 }
