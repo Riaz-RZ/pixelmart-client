@@ -16,8 +16,10 @@ import {
   validationError,
 } from "@/lib/mocks/db";
 import type {
+  AdminStats,
   CatalogSort,
   Order,
+  PaymentSummary,
   Product,
   Review,
   ReviewSort,
@@ -1108,6 +1110,336 @@ function sellerStatsHandler(ctx: MockCtx): MockResult {
 }
 
 /* ------------------------------------------------------------------ *
+ * Admin dashboard and moderation
+ * ------------------------------------------------------------------ */
+
+function requireAdmin(ctx: MockCtx) {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "admin") {
+    throw new ApiError(403, "FORBIDDEN", "Only admin accounts can access this resource.");
+  }
+  return user;
+}
+
+function adminStatsHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const users = getDb().users;
+  const products = getDb().products;
+  const stats: AdminStats = {
+    totals: {
+      users: users.length,
+      sellers: users.filter((user) => user.role === "seller").length,
+      buyers: users.filter((user) => user.role === "buyer").length,
+      admins: users.filter((user) => user.role === "admin").length,
+      products: products.filter((product) => product.status === "approved").length,
+      pendingApprovals: products.filter((product) => product.status === "pending").length,
+      orders: mockOrders.length,
+      verifiedRevenue: mockOrders
+        .filter((order) => order.payment.status === "paid")
+        .reduce((sum, order) => sum + order.total, 0),
+    },
+    monthlySales: [
+      { month: "2026-09", orders: 4, revenue: 96 },
+      { month: "2026-10", orders: 7, revenue: 188 },
+      { month: "2026-11", orders: 11, revenue: 342 },
+      { month: "2026-12", orders: mockOrders.filter((order) => order.status === "paid").length, revenue: mockOrders.filter((order) => order.status === "paid").reduce((sum, order) => sum + order.total, 0) },
+    ],
+    monthlyRegistrations: [
+      { month: "2026-09", count: 3 },
+      { month: "2026-10", count: 5 },
+      { month: "2026-11", count: 8 },
+      { month: "2026-12", count: users.length },
+    ],
+    categoryDistribution: CATEGORIES.map((category) => ({
+      category: category.value,
+      count: products.filter(
+        (product) =>
+          product.status === "approved" &&
+          product.category === category.value,
+      ).length,
+    })),
+  };
+  return { data: stats };
+}
+
+function adminUsersHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const q = ctx.query.get("q")?.trim().toLowerCase();
+  const role = ctx.query.get("role");
+  const status = ctx.query.get("status");
+  let users = [...getDb().users];
+  if (q) users = users.filter((user) => `${user.name} ${user.email}`.toLowerCase().includes(q));
+  if (role) users = users.filter((user) => user.role === role);
+  if (status) users = users.filter((user) => user.status === status);
+  const { page, limit } = parsePaging(ctx.query, DEFAULT_PAGE_SIZES.dashboardTables);
+  const paged = paginate(users, page, limit);
+  return {
+    data: {
+      users: paged.rows,
+      pagination: { total: paged.total, page, limit, totalPages: paged.totalPages },
+    },
+  };
+}
+
+function changeAdminUserRoleHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const body = typeof ctx.body === "object" && ctx.body !== null ? ctx.body as { role?: unknown } : {};
+  if (body.role !== "buyer" && body.role !== "seller" && body.role !== "admin") {
+    throw validationError("role must be buyer, seller or admin.");
+  }
+  const user = getDb().users.find((item) => item._id === ctx.params.id);
+  if (!user) throw notFound("User not found.");
+  if (user.role === "admin" && body.role !== "admin") {
+    const activeAdmins = getDb().users.filter((item) => item.role === "admin" && item.status === "active");
+    if (activeAdmins.length <= 1) {
+      throw new ApiError(409, "CONFLICT", "The last active admin cannot be demoted.");
+    }
+  }
+  user.role = body.role;
+  user.updatedAt = new Date().toISOString();
+  return { data: { user } };
+}
+
+function changeAdminUserStatusHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const body = typeof ctx.body === "object" && ctx.body !== null ? ctx.body as { status?: unknown } : {};
+  if (body.status !== "active" && body.status !== "blocked") {
+    throw validationError("status must be active or blocked.");
+  }
+  const user = getDb().users.find((item) => item._id === ctx.params.id);
+  if (!user) throw notFound("User not found.");
+  if (user.role === "admin" && body.status === "blocked") {
+    const activeAdmins = getDb().users.filter((item) => item.role === "admin" && item.status === "active");
+    if (activeAdmins.length <= 1) {
+      throw new ApiError(409, "CONFLICT", "The last active admin cannot be blocked.");
+    }
+  }
+  user.status = body.status;
+  user.updatedAt = new Date().toISOString();
+  return { data: { user } };
+}
+
+function adminApplicationsHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const status = ctx.query.get("status");
+  let applications = [...getDb().applications];
+  if (status) applications = applications.filter((item) => item.status === status);
+  const { page, limit } = parsePaging(ctx.query, DEFAULT_PAGE_SIZES.dashboardTables);
+  const paged = paginate(applications, page, limit);
+  return {
+    data: {
+      applications: paged.rows,
+      pagination: { total: paged.total, page, limit, totalPages: paged.totalPages },
+    },
+  };
+}
+
+function approveAdminApplicationHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const application = getDb().applications.find((item) => item.userId === ctx.params.id);
+  if (!application) throw notFound("Seller application not found.");
+  if (application.status !== "pending") throw new ApiError(409, "CONFLICT", "This application has already been decided.");
+  application.status = "approved";
+  application.reviewedAt = new Date().toISOString();
+  const user = getDb().users.find((item) => item._id === ctx.params.id);
+  if (!user) throw notFound("User not found.");
+  user.role = "seller";
+  user.storeName = application.storeName;
+  user.storeDescription = application.storeDescription;
+  user.updatedAt = new Date().toISOString();
+  return { data: { user } };
+}
+
+function rejectAdminApplicationHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const application = getDb().applications.find((item) => item.userId === ctx.params.id);
+  if (!application) throw notFound("Seller application not found.");
+  if (application.status !== "pending") throw new ApiError(409, "CONFLICT", "This application has already been decided.");
+  const body = typeof ctx.body === "object" && ctx.body !== null ? ctx.body as { reason?: unknown } : {};
+  if (typeof body.reason !== "string" || body.reason.trim().length < 5 || body.reason.trim().length > 500) {
+    throw validationError("reason must contain 5–500 characters.");
+  }
+  application.status = "rejected";
+  application.rejectionReason = body.reason.trim();
+  application.reviewedAt = new Date().toISOString();
+  const user = getDb().users.find((item) => item._id === ctx.params.id);
+  if (!user) throw notFound("User not found.");
+  return { data: { user } };
+}
+
+function adminProductsHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const q = ctx.query.get("q")?.trim().toLowerCase();
+  const status = ctx.query.get("status");
+  const category = ctx.query.get("category");
+  let products = [...getDb().products];
+  if (q) products = products.filter((product) => `${product.name} ${product.sellerName}`.toLowerCase().includes(q));
+  if (status) products = products.filter((product) => product.status === status);
+  if (category) products = products.filter((product) => product.category === category);
+  const { page, limit } = parsePaging(ctx.query, DEFAULT_PAGE_SIZES.dashboardTables);
+  const paged = paginate(products, page, limit);
+  return {
+    data: {
+      products: paged.rows,
+      pagination: { total: paged.total, page, limit, totalPages: paged.totalPages },
+    },
+  };
+}
+
+function moderateAdminProductHandler(action: "approve" | "reject" | "archive" | "restore" | "delete") {
+  return (ctx: MockCtx): MockResult => {
+    requireAdmin(ctx);
+    const products = getDb().products;
+    const index = products.findIndex((product) => product._id === ctx.params.id);
+    if (index < 0) throw notFound("Product not found.");
+    if (action === "delete") {
+      products.splice(index, 1);
+      return { data: { deleted: true } };
+    }
+    const product = products[index];
+    if (action === "reject") {
+      const body = typeof ctx.body === "object" && ctx.body !== null ? ctx.body as { reason?: unknown } : {};
+      if (typeof body.reason !== "string" || body.reason.trim().length < 5 || body.reason.trim().length > 500) {
+        throw validationError("reason must contain 5–500 characters.");
+      }
+      product.status = "rejected";
+      product.rejectionReason = body.reason.trim();
+    } else if (action === "approve") {
+      product.status = "approved";
+      product.rejectionReason = null;
+    } else if (action === "archive") {
+      product.status = "archived";
+    } else {
+      product.status = "pending";
+      product.rejectionReason = null;
+    }
+    product.updatedAt = new Date().toISOString();
+    return { data: { product } };
+  };
+}
+
+function adminOrdersHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const q = ctx.query.get("q")?.trim().toLowerCase();
+  const status = ctx.query.get("status");
+  let orders = [...mockOrders];
+  if (q) {
+    orders = orders.filter((order) =>
+      `${order.orderNo} ${order._id} ${order.buyerEmail}`.toLowerCase().includes(q),
+    );
+  }
+  if (status) orders = orders.filter((order) => order.status === status);
+  const { page, limit } = parsePaging(ctx.query, DEFAULT_PAGE_SIZES.dashboardTables);
+  const paged = paginate(orders, page, limit);
+  return {
+    data: {
+      orders: paged.rows,
+      pagination: { total: paged.total, page, limit, totalPages: paged.totalPages },
+    },
+  };
+}
+
+function adminOrderDetailHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const order = mockOrders.find(
+    (item) => item._id === ctx.params.id || item.orderNo === ctx.params.id,
+  );
+  if (!order) throw notFound("Order not found.");
+  return { data: { order } };
+}
+
+function adminPaymentsHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const q = ctx.query.get("q")?.trim().toLowerCase();
+  const status = ctx.query.get("status");
+  let payments: PaymentSummary[] = mockOrders.map((order) => ({
+    transactionId: order.payment.transactionId || `pending_${order._id.slice(-6)}`,
+    orderNo: order.orderNo,
+    buyer: { name: order.buyerName, email: order.buyerEmail },
+    gateway: "stripe",
+    amount: order.payment.amount,
+    currency: order.currency,
+    status: order.payment.status,
+    validatedAt: order.payment.validatedAt,
+  }));
+  if (q) payments = payments.filter((payment) => `${payment.transactionId} ${payment.orderNo}`.toLowerCase().includes(q));
+  if (status) payments = payments.filter((payment) => payment.status === status);
+  const { page, limit } = parsePaging(ctx.query, DEFAULT_PAGE_SIZES.dashboardTables);
+  const paged = paginate(payments, page, limit);
+  return {
+    data: {
+      payments: paged.rows,
+      pagination: { total: paged.total, page, limit, totalPages: paged.totalPages },
+    },
+  };
+}
+
+function adminReviewsHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const status = ctx.query.get("status");
+  const productId = ctx.query.get("productId");
+  const ratingRaw = ctx.query.get("rating");
+  let reviews = [...getDb().reviews];
+  if (status) reviews = reviews.filter((review) => review.status === status);
+  if (productId) reviews = reviews.filter((review) => review.productId === productId);
+  if (ratingRaw) {
+    const rating = Number(ratingRaw);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw validationError("rating must be 1–5.");
+    reviews = reviews.filter((review) => review.rating === rating);
+  }
+  const { page, limit } = parsePaging(ctx.query, DEFAULT_PAGE_SIZES.dashboardTables);
+  const paged = paginate(reviews, page, limit);
+  return {
+    data: {
+      reviews: paged.rows,
+      pagination: { total: paged.total, page, limit, totalPages: paged.totalPages },
+    },
+  };
+}
+
+function removeAdminReviewHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const review = getDb().reviews.find((item) => item._id === ctx.params.id);
+  if (!review) throw notFound("Review not found.");
+  const body = typeof ctx.body === "object" && ctx.body !== null ? ctx.body as { reason?: unknown } : {};
+  if (typeof body.reason !== "string" || body.reason.trim().length < 5 || body.reason.trim().length > 500) {
+    throw validationError("reason must contain 5–500 characters.");
+  }
+  review.status = "removed";
+  review.removalReason = body.reason.trim();
+  review.removedAt = new Date().toISOString();
+  review.updatedAt = new Date().toISOString();
+  recomputeMockRating(review.productId);
+  return { data: { review } };
+}
+
+function restoreAdminReviewHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const review = getDb().reviews.find((item) => item._id === ctx.params.id);
+  if (!review) throw notFound("Review not found.");
+  review.status = "active";
+  review.removalReason = null;
+  review.removedAt = null;
+  review.updatedAt = new Date().toISOString();
+  recomputeMockRating(review.productId);
+  return { data: { review } };
+}
+
+function adminUserDetailHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const user = getDb().users.find((item) => item._id === ctx.params.id);
+  if (!user) throw notFound("User not found.");
+  return { data: { user } };
+}
+
+function adminProductDetailHandler(ctx: MockCtx): MockResult {
+  requireAdmin(ctx);
+  const product = getDb().products.find((item) => item._id === ctx.params.id);
+  if (!product) throw notFound("Product not found.");
+  return { data: { product } };
+}
+
+/* ------------------------------------------------------------------ *
  * Wishlist
  * ------------------------------------------------------------------ */
 
@@ -1418,6 +1750,27 @@ function deleteReviewHandler(ctx: MockCtx): MockResult {
  * ------------------------------------------------------------------ */
 
 export const mockRoutes: MockRoute[] = [
+  { method: "GET", pattern: "/api/admin/stats", handler: adminStatsHandler },
+  { method: "GET", pattern: "/api/admin/users", handler: adminUsersHandler },
+  { method: "GET", pattern: "/api/admin/users/:id", handler: adminUserDetailHandler },
+  { method: "PATCH", pattern: "/api/admin/users/:id/role", handler: changeAdminUserRoleHandler },
+  { method: "PATCH", pattern: "/api/admin/users/:id/status", handler: changeAdminUserStatusHandler },
+  { method: "GET", pattern: "/api/admin/seller-applications", handler: adminApplicationsHandler },
+  { method: "PATCH", pattern: "/api/admin/seller-applications/:id/approve", handler: approveAdminApplicationHandler },
+  { method: "PATCH", pattern: "/api/admin/seller-applications/:id/reject", handler: rejectAdminApplicationHandler },
+  { method: "GET", pattern: "/api/admin/products", handler: adminProductsHandler },
+  { method: "GET", pattern: "/api/admin/products/:id", handler: adminProductDetailHandler },
+  { method: "PATCH", pattern: "/api/admin/products/:id/approve", handler: moderateAdminProductHandler("approve") },
+  { method: "PATCH", pattern: "/api/admin/products/:id/reject", handler: moderateAdminProductHandler("reject") },
+  { method: "PATCH", pattern: "/api/admin/products/:id/archive", handler: moderateAdminProductHandler("archive") },
+  { method: "PATCH", pattern: "/api/admin/products/:id/restore", handler: moderateAdminProductHandler("restore") },
+  { method: "DELETE", pattern: "/api/admin/products/:id", handler: moderateAdminProductHandler("delete") },
+  { method: "GET", pattern: "/api/admin/orders", handler: adminOrdersHandler },
+  { method: "GET", pattern: "/api/admin/orders/:id", handler: adminOrderDetailHandler },
+  { method: "GET", pattern: "/api/admin/payments", handler: adminPaymentsHandler },
+  { method: "GET", pattern: "/api/admin/reviews", handler: adminReviewsHandler },
+  { method: "DELETE", pattern: "/api/admin/reviews/:id", handler: removeAdminReviewHandler },
+  { method: "PATCH", pattern: "/api/admin/reviews/:id/restore", handler: restoreAdminReviewHandler },
   { method: "GET", pattern: "/api/categories", handler: () => ({ data: { categories: CATEGORIES } }) },
   { method: "GET", pattern: "/api/products", handler: listHandler },
   { method: "GET", pattern: "/api/products/featured", handler: sectionHandler("newest", 6) },

@@ -38,6 +38,8 @@ digital-product marketplace. This file is the *rules*; the docs are the *spec*:
   Recharts-based monthly/best-seller charts.
 - The Downloads buyer navigation item is intentionally removed until private file
   downloads are implemented by the v2 backend; do not restore it as a placeholder.
+- Phase 9 includes admin user, application, product, order, payment and review
+  management. Payment/order status mutations remain forbidden in the frontend.
 
 ---
 

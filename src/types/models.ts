@@ -286,6 +286,17 @@ export type SellerEarnings = {
   }[];
 };
 
+export type PaymentSummary = {
+  transactionId: string;
+  orderNo: string;
+  buyer: { name: string; email: string };
+  gateway: "stripe";
+  amount: number;
+  currency: string;
+  status: PaymentStatus;
+  validatedAt: string | null;
+};
+
 /** §5.8c — admin dashboard overview. */
 export type AdminStats = {
   totals: {
