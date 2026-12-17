@@ -1,25 +1,57 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { SocialSignIn } from "@/components/auth/social-sign-in";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { signIn } from "@/lib/auth-client";
+import { getJwtToken } from "@/lib/jwt-token";
+
+/** Same-origin path only — never an open redirect. */
+function safeNext(value: string | null): string | null {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
+  return value;
+}
 
 /**
- * Sign-in placeholder (Phase 0). The form validates and toasts only —
- * Better Auth wiring (`signIn.email` + Google) lands in Phase 1.
+ * Sign-in (plan §7.5): `signIn.email` → warm the API JWT → route to `next`
+ * (or `/dashboard`, which then routes by role per ROUTE_MAP §11).
+ * Password rule is enforced server-side; the hint mirrors it (plan §7.1).
  */
 export default function LoginPage() {
+  const router = useRouter();
   const [pending, setPending] = useState(false);
 
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const next = safeNext(
+      new URLSearchParams(window.location.search).get("next"),
+    );
+
     setPending(true);
-    toast.info("Authentication is wired up in Phase 1 — Better Auth lands next.");
-    setPending(false);
+    const { error } = await signIn.email({
+      email: String(form.get("email") ?? ""),
+      password: String(form.get("password") ?? ""),
+    });
+
+    if (error) {
+      setPending(false);
+      toast.error(
+        error.message || "Sign in failed. Check your details and try again.",
+      );
+      return;
+    }
+
+    // Warm the JWT so the first dashboard request doesn't wait (plan §7.2).
+    await getJwtToken().catch(() => null);
+    router.replace(next ?? "/dashboard");
+    // `pending` stays true — the page is navigating away.
   }
 
   return (
@@ -44,24 +76,32 @@ export default function LoginPage() {
           />
         </div>
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="password">Password</Label>
-            <span className="text-xs text-muted-foreground">8+ characters</span>
-          </div>
+          <Label htmlFor="password">Password</Label>
           <Input
             id="password"
             name="password"
             type="password"
             autoComplete="current-password"
             placeholder="••••••••"
-            minLength={8}
+            minLength={6}
             required
           />
+          <p className="text-xs text-muted-foreground">
+            6+ characters with an uppercase and a lowercase letter.
+          </p>
         </div>
         <Button type="submit" className="w-full" loading={pending}>
           Sign in
         </Button>
       </form>
+
+      <div className="flex items-center gap-3" aria-hidden="true">
+        <span className="h-px flex-1 bg-border" />
+        <span className="text-xs text-muted-foreground">or</span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
+
+      <SocialSignIn label="Continue with Google" />
 
       <p className="text-center text-sm text-muted-foreground">
         No account yet?{" "}

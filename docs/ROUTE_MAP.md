@@ -26,12 +26,13 @@
 
 | Group | URL prefix | Layout file | Shell | Guard |
 |---|---|---|---|---|
-| `(auth)` | `/login`, `/signup`, `/auth/callback` | `src/app/(auth)/layout.tsx` | centred card + brand panel | if already signed in → `/dashboard` |
+| `(auth)` | `/login`, `/signup` | `src/app/(auth)/layout.tsx` | centred card + brand panel | if already signed in → their dashboard root (`getDashboardRoot`) |
+| — | `/auth/callback` | `src/app/auth/callback/page.tsx` (no group) | full-screen spinner | reads the session itself — must NOT sit in `(auth)`, whose signed-in redirect would skip the JWT warm-up |
 | `(root)` | everything public | `src/app/(root)/layout.tsx` | `Navbar` + `Footer` + mobile nav | none (public) |
 | `(dashboard)` | `/dashboard/**` | `src/app/(dashboard)/layout.tsx` | `DashboardShell` (sidebar + header) | `requireAuth()`; cookie presence pre-checked in `proxy.ts` |
 | — | nested | `src/app/(dashboard)/dashboard/seller/layout.tsx` | seller nav section | `requireCapability("sell")` |
 | — | nested | `src/app/(dashboard)/dashboard/admin/layout.tsx` | admin nav section | `requireCapability("moderate")` |
-| — | nested | `src/app/(dashboard)/dashboard/layout.tsx` | buyer nav section (overview, purchases, downloads, …) | `requireCapability("purchase")` for `/dashboard/{orders,downloads,reviews,wishlist,become-seller}` |
+| — | nested | `src/app/(dashboard)/dashboard/(buyer)/layout.tsx` | buyer nav section (overview, purchases, downloads, …) | ROUTE_MAP §11 role branch: buyer renders; seller/admin at exact `/dashboard` → their root, on any other buyer path → `/unauthorized` |
 
 `proxy.ts` (Next 16 — **not** `middleware.ts`): matcher `/dashboard/:path*`,
 `/checkout/:path*`, `/wishlist` → no session cookie → redirect `/login?next=…`.
@@ -45,7 +46,7 @@ Roles are never decided here (no DB in the proxy); layouts stay authoritative.
 |---|---|---|---|
 | `/error` (boundary) | `src/app/error.tsx` | Global client error boundary: message + **Retry** + Back to Home | E |
 | any unmatched URL | `src/app/not-found.tsx` | Themed not-found: illustration, search box, home/explore links (also reached via `notFound()` on API 404) | 404 |
-| `/unauthorized` | `src/app/unauthorized.tsx` | 403 — wrong role/ownership: "You don't have access" + role-aware CTA | E |
+| `/unauthorized` | `src/app/(root)/unauthorized/page.tsx` | 403 — wrong role/ownership: "You don't have access" + role-aware CTA | E |
 | segment `loading.tsx` | `(root)/loading.tsx`, `dashboard/loading.tsx`, `products/[id]/loading.tsx` | Route-matched skeletons | L |
 | `/robots` | `src/app/robots.ts` | Sitemap + allow public, disallow `/dashboard`, `/checkout` | — |
 | `/sitemap` | `src/app/sitemap.ts` | Static routes + top product URLs from the API | — |
@@ -58,7 +59,7 @@ Roles are never decided here (no DB in the proxy); layouts stay authoritative.
 |---|---|---|---|---|
 | `/login` | `(auth)/login/page.tsx` | Guest | `authClient.signIn.email` → warm JWT → `router.replace(next ?? "/dashboard")` | L (submit), E (bad credentials toast) |
 | `/signup` | `(auth)/signup/page.tsx` | Guest | `authClient.signUp.email({name,email,password})` — role never sent (server forces `buyer`); password rule ≥6/1 upper/1 lower mirrored inline | L, E |
-| `/auth/callback` | `(auth)/callback/page.tsx` | Guest | Google OAuth completion: read session → `GET /api/auth/token` → toast → route by capability | L, E |
+| `/auth/callback` | `auth/callback/page.tsx` (outside `(auth)`) | Guest | Google OAuth completion: read session → `GET /api/auth/token` → toast → route by capability | L, E |
 | *(buttons on both pages)* | — | — | `authClient.signIn.social({ provider: "google", callbackURL: "/auth/callback" })` | L |
 | *(sign-out)* | `components/layout/user-menu.tsx` | Auth | `clearJwtToken()` → `authClient.signOut()` → `/` (cart preserved) | L |
 

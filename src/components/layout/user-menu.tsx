@@ -1,23 +1,144 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { LayoutDashboard, LogOut, User as UserIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { signOut, useSession } from "@/lib/auth-client";
+import { clearJwtToken } from "@/lib/jwt-token";
+import { getDashboardRoot, isRole } from "@/lib/rbac";
+import { cn } from "@/lib/utils";
+
+/** First letters of up to two name words ("Ada Lovelace" → "AL"). */
+function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  return words
+    .slice(0, 2)
+    .map((word) => word[0]!.toUpperCase())
+    .join("");
+}
 
 /**
- * Navbar auth actions.
+ * Navbar account control (DESIGN_SYSTEM §9.2):
+ * guest → Sign in / Get started; signed in → initials avatar opening a
+ * dropdown with the role badge, Dashboard, Profile and Sign out.
  *
- * TODO(Phase 1 — auth): once Better Auth lands, signed-in users get the
- * avatar dropdown (Dashboard / Profile / Sign out) described in
- * DESIGN_SYSTEM §9.2 instead of these two links.
+ * Sign-out order (plan §7.5): `clearJwtToken()` → `signOut()` → `/`.
  */
 export function UserMenu() {
+  const { data: session, isPending } = useSession();
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+
+  // Session resolving: keep the avatar's footprint to avoid a layout jump.
+  if (isPending) {
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-block size-8 rounded-full bg-surface-2"
+      />
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="flex items-center gap-2">
+        <Button asChild variant="ghost" size="sm">
+          <Link href="/login">Sign in</Link>
+        </Button>
+        <Button asChild size="sm" className="hidden sm:inline-flex">
+          <Link href="/signup">Get started</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const role = isRole(session.user.role) ? session.user.role : "buyer";
+  const dashboardHref = getDashboardRoot(role);
+
+  async function onSignOut() {
+    setSigningOut(true);
+    clearJwtToken();
+    const { error } = await signOut();
+    if (error) {
+      setSigningOut(false);
+      toast.error(
+        error.message || "Sign out failed. Please try again.",
+      );
+      return;
+    }
+    router.push("/");
+    router.refresh();
+  }
+
   return (
-    <div className="flex items-center gap-2">
-      <Button asChild variant="ghost" size="sm">
-        <Link href="/login">Sign in</Link>
-      </Button>
-      <Button asChild size="sm" className="hidden sm:inline-flex">
-        <Link href="/signup">Get started</Link>
-      </Button>
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Account menu for ${session.user.name}`}
+          className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground transition-transform duration-tap hover:scale-105 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {initialsOf(session.user.name)}
+        </button>
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent className="w-56">
+        <DropdownMenuLabel className="space-y-0.5 p-2.5">
+          <span className="block truncate text-sm font-semibold">
+            {session.user.name}
+          </span>
+          <span className="block truncate text-xs font-normal text-muted-foreground">
+            {session.user.email}
+          </span>
+          <span
+            className={cn(
+              "mt-1.5 inline-block rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground",
+            )}
+          >
+            {role}
+          </span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+
+        <DropdownMenuItem asChild>
+          <Link href={dashboardHref}>
+            <LayoutDashboard aria-hidden="true" />
+            Dashboard
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/dashboard/profile">
+            <UserIcon aria-hidden="true" />
+            Profile
+          </Link>
+        </DropdownMenuItem>
+
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="text-destructive focus:text-destructive [&_svg]:text-destructive"
+          disabled={signingOut}
+          onSelect={(e) => {
+            e.preventDefault();
+            void onSignOut();
+          }}
+        >
+          <LogOut aria-hidden="true" />
+          {signingOut ? "Signing out…" : "Sign out"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

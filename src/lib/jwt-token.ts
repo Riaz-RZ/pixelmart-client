@@ -1,96 +1,105 @@
-import { env } from "@/lib/config";
+import { authClient } from "@/lib/auth-client";
 
 /**
  * In-memory API JWT cache (plan §7.2 / AGENTS §6).
  *
- * - Never persisted to localStorage or cookies — the session cookie is the
- *   only durable credential; this is a performance cache with a 30s buffer.
- * - All reads funnel through one in-flight promise so concurrent components
- *   never stampede the token endpoint.
+ * - Mint: same-origin `GET /api/auth/token` via `authClient.$fetch` — the
+ *   session cookie is the only durable credential; this cache is never
+ *   persisted to localStorage or cookies.
+ * - `exp` is decoded from the JWT itself; refresh happens 30s before expiry.
+ * - One in-flight request at a time (concurrent components never stampede).
+ * - `clearJwtToken()` bumps the state version so any in-flight mint from a
+ *   previous auth state is discarded (sign-out, hard 401).
  */
 
-type TokenResponse = {
-  token?: string;
-  accessToken?: string;
-  expiresAt?: number | string;
-  expiresIn?: number;
-};
+const TOKEN_EXPIRY_BUFFER_MS = 30_000;
 
-let cached: string | null = null;
-/** Epoch ms after which `cached` must be refreshed. */
-let expiresAt = 0;
-let inflight: Promise<string | null> | null = null;
+let cachedToken: { value: string; expiresAt: number } | null = null;
+let tokenRequest: Promise<string | null> | null = null;
+let authStateVersion = 0;
 
-/** Fallback lifetime when the endpoint doesn't report expiry (contract default: 15 min). */
-const FALLBACK_TTL_MS = 15 * 60 * 1000;
-const REFRESH_BUFFER_MS = 30 * 1000;
+/** Decodes `exp` (seconds) from the JWT payload. Throws on a malformed token. */
+function getTokenExpiration(token: string): number {
+  const payload = token.split(".")[1];
+  if (!payload) throw new Error("The auth server returned an invalid JWT.");
 
-function parseExpiry(res: TokenResponse): number {
-  if (typeof res.expiresAt === "number") return res.expiresAt;
-  if (typeof res.expiresAt === "string") {
-    const t = Date.parse(res.expiresAt);
-    if (!Number.isNaN(t)) return t;
-  }
-  if (typeof res.expiresIn === "number") return Date.now() + res.expiresIn * 1000;
-  return Date.now() + FALLBACK_TTL_MS;
-}
+  const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+  const paddedBase64 = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
 
-async function mint(): Promise<string | null> {
-  if (!env.apiUrl) return null;
+  let claims: unknown;
   try {
-    const res = await fetch(`${env.apiUrl}/api/auth/token`, {
-      credentials: "include",
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    const raw = (await res.json()) as {
-      token?: string;
-      accessToken?: string;
-      expiresAt?: number | string;
-      expiresIn?: number;
-      data?: {
-        token?: string;
-        accessToken?: string;
-        expiresAt?: number | string;
-        expiresIn?: number;
-      };
-    };
-    // Accept both a flat token body and an enveloped `{ data: … }` body.
-    const body: TokenResponse = raw.data && !raw.token && !raw.accessToken ? raw.data : raw;
-    const token = body.token ?? body.accessToken;
-    if (!token) return null;
-    cached = token;
-    expiresAt = parseExpiry(body);
-    return cached;
+    claims = JSON.parse(atob(paddedBase64));
   } catch {
-    // Network failure: treat as "no token" — apiFetch surfaces NETWORK_ERROR itself.
-    return null;
+    throw new Error("The auth server returned an invalid JWT.");
+  }
+
+  if (
+    typeof claims !== "object" ||
+    claims === null ||
+    !("exp" in claims) ||
+    typeof claims.exp !== "number"
+  ) {
+    throw new Error("The auth server returned a JWT without an expiry.");
+  }
+
+  return claims.exp * 1000;
+}
+
+async function requestJwtToken(version: number): Promise<string | null> {
+  const { data, error } = await authClient.$fetch<{ token: string }>(
+    "/token",
+    { method: "GET" },
+  );
+
+  if (error) {
+    // No session — "not signed in", not a failure.
+    if (error.status === 401) return null;
+    throw new Error(error.message || "Failed to retrieve an API token.");
+  }
+  if (!data?.token) {
+    throw new Error("The auth server did not return an API token.");
+  }
+
+  const expiresAt = getTokenExpiration(data.token);
+  if (expiresAt <= Date.now()) {
+    throw new Error("The auth server returned an expired API token.");
+  }
+
+  // The auth state changed while the mint was in flight — discard it.
+  if (version !== authStateVersion) return null;
+
+  if (expiresAt > Date.now() + TOKEN_EXPIRY_BUFFER_MS) {
+    cachedToken = { value: data.token, expiresAt };
+  }
+
+  return data.token;
+}
+
+/** Returns a valid API JWT, minting one on demand. `null` = no session. */
+export async function getJwtToken(): Promise<string | null> {
+  // Server components never hold a session cookie of their own.
+  if (typeof window === "undefined") return null;
+
+  if (
+    cachedToken &&
+    cachedToken.expiresAt > Date.now() + TOKEN_EXPIRY_BUFFER_MS
+  ) {
+    return cachedToken.value;
+  }
+
+  const request = tokenRequest ?? requestJwtToken(authStateVersion);
+  tokenRequest = request;
+
+  try {
+    return await request;
+  } finally {
+    if (tokenRequest === request) tokenRequest = null;
   }
 }
 
-/** Returns a valid JWT, minting one on demand. `null` = no session. */
-export function getJwt(): Promise<string | null> {
-  if (cached && Date.now() < expiresAt - REFRESH_BUFFER_MS) {
-    return Promise.resolve(cached);
-  }
-  if (!inflight) {
-    inflight = mint().finally(() => {
-      inflight = null;
-    });
-  }
-  return inflight;
-}
-
-/** Forces a fresh mint (called after a 401, plan §5.2 rule 6). */
-export function refreshJwt(): Promise<string | null> {
-  cached = null;
-  expiresAt = 0;
-  return getJwt();
-}
-
-/** Drops the cached token (sign-out, hard 401). */
-export function clearJwt(): void {
-  cached = null;
-  expiresAt = 0;
+/** Drops the cached token and invalidates in-flight mints (sign-out / 401). */
+export function clearJwtToken(): void {
+  authStateVersion += 1;
+  cachedToken = null;
+  tokenRequest = null;
 }

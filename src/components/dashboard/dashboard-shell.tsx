@@ -7,18 +7,15 @@ import type { Role } from "@/lib/rbac";
 /**
  * Dashboard shell (DESIGN_SYSTEM §11.1): persistent sidebar ≥ lg, header +
  * content column below. One shell for buyer/seller/admin — only nav data and
- * page content differ.
- *
- * TODO(Phase 1 — auth): wrap the children with `requireAuth()` +
- * `requireCapability()` in the route layout. Guards are UX only; Express
- * re-checks role + ownership on every request (AGENTS §5).
+ * page content differ. The `role` comes from the server session (plan §8);
+ * Express still re-checks role + ownership on every request (AGENTS §5).
  */
 export function DashboardShell({
   children,
-  role = "buyer",
+  role,
 }: {
   children: React.ReactNode;
-  role?: Role;
+  role: Role;
 }) {
   return (
     <div className="flex min-h-screen bg-background">

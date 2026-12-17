@@ -12,12 +12,9 @@ const INDEX_HREFS = ["/dashboard", "/dashboard/seller", "/dashboard/admin"];
 /**
  * Sidebar nav (DESIGN_SYSTEM §9.3): hairline right border, 9px items, gold
  * active bar (`aria-current="page"`), uppercase section eyebrows.
- *
- * TODO(Phase 1 — auth): `role` comes from the server session; until then the
- * scaffold renders the buyer sections. Guards are UX only — the API is
- * authoritative (AGENTS §5).
+ * Nav data is role-driven via `getNavSections` (plan §7.4).
  */
-export function DashboardSidebar({ role = "buyer" }: { role?: Role }) {
+export function DashboardSidebar({ role }: { role: Role }) {
   const pathname = usePathname();
   const sections = getNavSections(role);
 

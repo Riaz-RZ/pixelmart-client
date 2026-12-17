@@ -107,18 +107,21 @@ pixelmart-client/
     │   ├── globals.css                    # Tailwind 4 theme tokens
     │   ├── error.tsx                      # global client error boundary (retry)
     │   ├── not-found.tsx                  # 404 page
-    │   ├── unauthorized.tsx               # 403/401 page
     │   ├── robots.ts  sitemap.ts
     │   ├── api/auth/[...all]/route.ts     # Better Auth handler (ONLY Next API route)
     │   ├── (auth)/
-    │   │   ├── layout.tsx                 # centred card shell
+    │   │   ├── layout.tsx                 # centred card shell (signed-in → dashboard root)
     │   │   ├── login/page.tsx
-    │   │   ├── signup/page.tsx
+    │   │   └── signup/page.tsx
+    │   ├── auth/
     │   │   └── callback/page.tsx          # Google OAuth completion + role routing
+    │   │                                   # (outside (auth): that group's signed-in
+    │   │                                   #  redirect would skip the JWT warm-up)
     │   ├── (root)/                        # public shell: Navbar + Footer
     │   │   ├── layout.tsx
     │   │   ├── page.tsx                   # home
-    │   │   ├── loading.tsx
+    │   │   ├── loading.tsx  error.tsx
+    │   │   ├── unauthorized/page.tsx      # 403/401 page (wrong role/ownership)
     │   │   ├── products/page.tsx          # catalog: search/filter/sort/paginate
     │   │   ├── products/[id]/page.tsx     # detail (+ loading.tsx)
     │   │   ├── sellers/[id]/page.tsx      # store profile + listings
@@ -130,17 +133,21 @@ pixelmart-client/
     │   │   ├── checkout/success/page.tsx  # polls /api/payments/status
     │   │   └── checkout/cancel/page.tsx
     │   └── (dashboard)/
-    │       ├── layout.tsx                 # session gate (server) + shell
+    │       ├── layout.tsx                 # requireAuth (server) + shell (role from session)
+    │       ├── loading.tsx  error.tsx
     │       └── dashboard/
-    │           ├── page.tsx               # role router → buyer overview | /dashboard/admin
-    │           ├── loading.tsx
+    │           ├── (buyer)/               # BUYER section (purchase capability)
+    │           │   ├── layout.tsx         # ROUTE_MAP §11 role branch: buyer renders;
+    │           │   │                       #  seller/admin at exact /dashboard → their
+    │           │   │                       #  root, any other buyer path → /unauthorized
+    │           │   ├── page.tsx           # overview (RoleGuard: purchase)
+    │           │   ├── orders/page.tsx    # buyer pages
+    │           │   ├── orders/[id]/page.tsx
+    │           │   ├── downloads/page.tsx
+    │           │   ├── reviews/page.tsx
+    │           │   ├── wishlist/page.tsx
+    │           │   └── become-seller/page.tsx
     │           ├── profile/page.tsx       # shared profile (buyer + seller + admin)
-    │           ├── orders/page.tsx        # BUYER
-    │           ├── orders/[id]/page.tsx
-    │           ├── downloads/page.tsx
-    │           ├── reviews/page.tsx
-    │           ├── wishlist/page.tsx
-    │           ├── become-seller/page.tsx
     │           ├── seller/                # SELLER (layout enforces role)
     │           │   ├── layout.tsx
     │           │   ├── page.tsx           # overview: stats + charts
@@ -365,14 +372,22 @@ betterAuth({
       storeName: { type: "string", required: false, input: false },
       storeDescription: { type: "string", required: false, input: false },
   }},
-  emailAndPassword: { enabled: true, password: { minLength: 6, requireUppercase: true, requireLowercase: true } },
+  emailAndPassword: { enabled: true, minPasswordLength: 6, password: { hash: enforcePasswordComplexity } },
   socialProviders: { google: { clientId, clientSecret } },
   plugins: [admin(), jwt()],                     // admin() owns `role`; jwt() issues /token + /jwks
   session: { cookieCache: { enabled: true, strategy: "jwt", maxAge: 7*24*60*60 } },
-  databaseHooks: { user: { create: { before: async ({ emailVerified, ...u }) =>
+  databaseHooks: { user: { create: { before: async (u) =>
       ({ data: { ...u, emailVerified: false, role: "buyer", status: "active" } }) } } },
 })
 ```
+
+> **Password rule (§7.1):** better-auth 1.7 has no complexity options — only
+> `minPasswordLength`/`maxPasswordLength`. The uppercase/lowercase requirement is
+> therefore enforced inside a custom `password.hash`: it runs on **every** password
+> set (sign-up, change, reset) before the user is stored and throws
+> `APIError("BAD_REQUEST", { code: "WEAK_PASSWORD", … })` so the client shows the
+> exact message. It delegates to `hashPassword()` so the default sign-in
+> `verifyPassword` stays compatible. `minPasswordLength: 6` gives the length half.
 
 Decisions:
 
@@ -470,7 +485,8 @@ getNavSections(role): NavSection[]   // one function feeds sidebar + navbar + re
   mirrors the password rule with inline messages; on success → toast → `/dashboard`.
 - `login`: `signIn.email` → optional JWT warm-up → `router.replace(next ?? "/dashboard")`.
 - Google: `signIn.social({ provider: "google", callbackURL: "/auth/callback" })` →
-  `(auth)/callback/page.tsx` fetches the JWT, toasts, then routes by capability.
+  `auth/callback/page.tsx` (outside `(auth)` — that group's signed-in redirect would
+  skip this step) fetches the JWT, toasts, then routes by capability.
 - Sign-out: `clearJwtToken()` → `authClient.signOut()` → `router.push("/")` (cart kept).
 
 ---
@@ -522,7 +538,8 @@ Full table in [`docs/ROUTE_MAP.md`](./ROUTE_MAP.md). Summary:
 
 | Group | Prefix | Shell | Guard |
 |---|---|---|---|
-| `(auth)` | `/login`, `/signup`, `/auth/callback` | centred card | redirect to `/dashboard` if signed in |
+| `(auth)` | `/login`, `/signup` | centred card | redirect signed-in users to their dashboard root |
+| `auth/` | `/auth/callback` | full-screen spinner | OAuth completion: read session → warm JWT → route by role |
 | `(root)` | `/`, `/products`, `/products/[id]`, `/sellers/[id]`, `/compare`, `/discover`, `/wishlist`, `/cart`, `/checkout`, `/checkout/success`, `/checkout/cancel` | navbar + footer | public; `/cart` viewable by guests & buyers (blocked for seller/admin); `/checkout` + `/wishlist` require the **purchase** capability (buyer only) |
 | `(dashboard)` | `/dashboard…` | sidebar + header | server-side capability guards |
 

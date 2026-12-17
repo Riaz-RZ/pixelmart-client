@@ -1,25 +1,55 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { SocialSignIn } from "@/components/auth/social-sign-in";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { signUp } from "@/lib/auth-client";
+import { getJwtToken } from "@/lib/jwt-token";
+
+const PASSWORD_HINT = "6+ characters with an uppercase and a lowercase letter.";
+/** Mirrors the server rule (plan §7.1); the server remains authoritative. */
+const PASSWORD_PATTERN = "(?=.*[a-z])(?=.*[A-Z]).+";
 
 /**
- * Sign-up placeholder (Phase 0). The real handler forces `role: "buyer"`
- * server-side — there is no role picker in the UI (plan §7.5).
+ * Sign-up (plan §7.5): `signUp.email({ name, email, password })` — there is
+ * NO role field; the server forces `role: "buyer"` on every create
+ * (plan §7.1 databaseHook). On success → toast → `/dashboard`.
  */
 export default function SignupPage() {
+  const router = useRouter();
   const [pending, setPending] = useState(false);
 
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = new FormData(e.currentTarget);
+
     setPending(true);
-    toast.info("Account creation is wired up in Phase 1 — Better Auth lands next.");
-    setPending(false);
+    const { error } = await signUp.email({
+      name: String(form.get("name") ?? ""),
+      email: String(form.get("email") ?? ""),
+      password: String(form.get("password") ?? ""),
+    });
+
+    if (error) {
+      setPending(false);
+      toast.error(
+        error.message ||
+          "Account creation failed. Check your details and try again.",
+      );
+      return;
+    }
+
+    toast.success("Account created — welcome to PixelMart.");
+    // Session cookie is set; warm the JWT and land on the buyer dashboard.
+    await getJwtToken().catch(() => null);
+    router.replace("/dashboard");
+    // `pending` stays true — the page is navigating away.
   }
 
   return (
@@ -61,17 +91,25 @@ export default function SignupPage() {
             type="password"
             autoComplete="new-password"
             placeholder="••••••••"
-            minLength={8}
+            minLength={6}
+            pattern={PASSWORD_PATTERN}
+            title={PASSWORD_HINT}
             required
           />
-          <p className="text-xs text-muted-foreground">
-            At least 8 characters.
-          </p>
+          <p className="text-xs text-muted-foreground">{PASSWORD_HINT}</p>
         </div>
         <Button type="submit" className="w-full" loading={pending}>
           Create account
         </Button>
       </form>
+
+      <div className="flex items-center gap-3" aria-hidden="true">
+        <span className="h-px flex-1 bg-border" />
+        <span className="text-xs text-muted-foreground">or</span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
+
+      <SocialSignIn label="Continue with Google" />
 
       <p className="text-center text-sm text-muted-foreground">
         Already registered?{" "}

@@ -1,5 +1,5 @@
 import { env } from "@/lib/config";
-import { getJwt, refreshJwt } from "@/lib/jwt-token";
+import { clearJwtToken, getJwtToken } from "@/lib/jwt-token";
 import type { ApiEnvelope, ApiErrorBody, ErrorCode } from "@/types/api";
 
 /**
@@ -77,7 +77,7 @@ async function request<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
   requestHeaders.set("Accept", "application/json");
   if (body !== undefined) requestHeaders.set("Content-Type", "application/json");
 
-  const jwt = await getJwt();
+  const jwt = await getJwtToken();
   if (jwt) requestHeaders.set("Authorization", `Bearer ${jwt}`);
 
   let res: Response;
@@ -93,9 +93,10 @@ async function request<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
     throw new ApiError(0, "NETWORK_ERROR", "Cannot reach the PixelMart API.");
   }
 
-  // 401: refresh the JWT once and retry exactly once (plan §5.2 rule 6).
+  // 401: drop the cached JWT, mint a fresh one and retry exactly once
+  // (plan §7.2 — a second 401 propagates; the caller redirects to login).
   if (res.status === 401 && !retried) {
-    await refreshJwt();
+    clearJwtToken();
     return request<T>(path, { ...init, retried: true });
   }
 

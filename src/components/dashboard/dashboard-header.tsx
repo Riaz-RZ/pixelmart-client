@@ -35,7 +35,7 @@ function usePageTitle(role: Role): string {
  * roles — hamburger + title on the left, theme + account on the right.
  * Below `lg` the hamburger opens the sidebar in a Sheet.
  */
-export function DashboardHeader({ role = "buyer" }: { role?: Role }) {
+export function DashboardHeader({ role }: { role: Role }) {
   const title = usePageTitle(role);
 
   return (
