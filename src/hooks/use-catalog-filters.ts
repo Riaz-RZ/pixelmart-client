@@ -5,15 +5,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 type FilterValue = string | number | undefined;
 
-export function useCatalogFilters() {
+export function useCatalogFilters(initialSearch = "") {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [search, setSearch] = useState(searchParams.get("q") ?? "");
+  const [search, setSearch] = useState(initialSearch);
 
   const setParam = useCallback(
     (name: string, value: FilterValue) => {
       const next = new URLSearchParams(searchParams.toString());
-      if (value === undefined || value === "" || value === 0 && name !== "minRating") {
+      if (value === undefined || value === "") {
         next.delete(name);
       } else {
         next.set(name, String(value));

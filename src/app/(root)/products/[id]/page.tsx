@@ -71,7 +71,7 @@ export default async function ProductDetailPage({
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-4">
-          <div className="relative aspect-[16/10] overflow-hidden rounded-md border border-border bg-surface-2">
+          <div className="relative aspect-16/10 overflow-hidden rounded-md border border-border bg-surface-2">
             <Image
               src={product.thumbnail}
               alt={`${product.name} preview`}
@@ -84,7 +84,7 @@ export default async function ProductDetailPage({
           {product.previewImages.length > 1 ? (
             <div className="grid grid-cols-2 gap-4">
               {product.previewImages.slice(1).map((image, index) => (
-                <div key={image} className="relative aspect-[16/10] overflow-hidden rounded-md border border-border bg-surface-2">
+                <div key={image} className="relative aspect-16/10 overflow-hidden rounded-md border border-border bg-surface-2">
                   <Image
                     src={image}
                     alt={`${product.name} preview ${index + 2}`}

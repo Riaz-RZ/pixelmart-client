@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 
 import { Search } from "lucide-react";
 
@@ -40,6 +41,13 @@ export default async function ProductsPage({
   const data = await apiServer<CatalogData>(
     `/api/products?${apiParams.toString()}`,
   );
+  const requestedPage = Number(singleParam(params.page) ?? "1");
+  if (Number.isInteger(requestedPage) && requestedPage > data.pagination.totalPages) {
+    const safeParams = new URLSearchParams(apiParams.toString());
+    safeParams.delete("page");
+    safeParams.delete("limit");
+    redirect(`/products${safeParams.toString() ? `?${safeParams.toString()}` : ""}`);
+  }
   const query = singleParam(params.q)?.trim();
 
   return (
@@ -57,7 +65,11 @@ export default async function ProductsPage({
 
       <div className="mt-8">
         <Suspense fallback={<div className="h-24" aria-hidden="true" />}>
-          <CatalogToolbar total={data.pagination.total} />
+          <CatalogToolbar
+            key={query ?? ""}
+            total={data.pagination.total}
+            initialSearch={query ?? ""}
+          />
         </Suspense>
       </div>
 

@@ -425,6 +425,122 @@ function byIdsHandler(ctx: MockCtx): MockResult {
   return { data: { products } };
 }
 
+type CheckoutItem = { productId?: unknown; quantity?: unknown };
+type CheckoutBody = { items?: unknown; couponCode?: unknown };
+
+const mockCheckoutSessions = new Map<string, number>();
+let mockOrderSequence = 0;
+
+function checkoutHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "buyer") {
+    throw new ApiError(403, "FORBIDDEN", "Only buyer accounts can checkout.");
+  }
+
+  const body: CheckoutBody =
+    typeof ctx.body === "object" && ctx.body !== null
+      ? (ctx.body as CheckoutBody)
+      : {};
+  if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 20) {
+    throw validationError("Cart must contain between 1 and 20 items.");
+  }
+
+  const items: Array<{
+    productId: string;
+    quantity: number;
+    unitPrice: number;
+    unitPricePaid: number;
+    commissionAmount: number;
+    netAmount: number;
+  }> = [];
+
+  for (const rawItem of body.items as CheckoutItem[]) {
+    if (
+      typeof rawItem !== "object" ||
+      rawItem === null ||
+      typeof rawItem.productId !== "string" ||
+      !OBJECT_ID.test(rawItem.productId)
+    ) {
+      throw validationError("Each checkout item requires a valid productId.");
+    }
+
+    const quantity =
+      rawItem.quantity === undefined ? 1 : rawItem.quantity;
+    if (
+      typeof quantity !== "number" ||
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity > 5
+    ) {
+      throw validationError("Quantity must be an integer between 1 and 5.");
+    }
+
+    const product = getDb().products.find(
+      (candidate) =>
+        candidate._id === rawItem.productId &&
+        candidate.status === "approved",
+    );
+    if (!product) {
+      throw validationError("The cart contains an unknown or unavailable product.");
+    }
+
+    items.push({
+      productId: product._id,
+      quantity,
+      unitPrice: product.regularPrice,
+      unitPricePaid: product.effectivePrice,
+      commissionAmount: Math.round(product.effectivePrice * quantity * 0.1 * 100) / 100,
+      netAmount: Math.round(product.effectivePrice * quantity * 0.9 * 100) / 100,
+    });
+  }
+
+  const subtotal = Math.round(
+    items.reduce((total, item) => total + item.unitPricePaid * item.quantity, 0) * 100,
+  ) / 100;
+  const discountTotal = Math.round(
+    items.reduce(
+      (total, item) => total + (item.unitPrice - item.unitPricePaid) * item.quantity,
+      0,
+    ) * 100,
+  ) / 100;
+  const total = subtotal;
+  mockOrderSequence += 1;
+  const orderNo = `PM-MOCK${String(mockOrderSequence).padStart(4, "0")}`;
+  const sessionId = `cs_mock_${Date.now()}_${mockOrderSequence}`;
+  mockCheckoutSessions.set(sessionId, Date.now());
+
+  return {
+    data: {
+      order: {
+        _id: `675f40cc2b3c4d5e6f7a8e${String(mockOrderSequence).padStart(2, "0")}`,
+        orderNo,
+        status: "pending",
+        subtotal,
+        discountTotal,
+        total,
+        currency: "usd",
+        createdAt: new Date().toISOString(),
+      },
+      checkout: {
+        url: `/checkout/success?session_id=${encodeURIComponent(sessionId)}`,
+      },
+    },
+  };
+}
+
+function paymentStatusHandler(ctx: MockCtx): MockResult {
+  const sessionId = ctx.query.get("sessionId") ?? ctx.query.get("session_id");
+  if (!sessionId) {
+    throw validationError("sessionId is required.");
+  }
+
+  const createdAt = mockCheckoutSessions.get(sessionId);
+  if (createdAt === undefined) {
+    return { data: { recorded: false } };
+  }
+  return { data: { recorded: Date.now() - createdAt >= 2500 } };
+}
+
 /* ------------------------------------------------------------------ *
  * Table — literals before `:params`.
  * ------------------------------------------------------------------ */
@@ -441,6 +557,8 @@ export const mockRoutes: MockRoute[] = [
   { method: "GET", pattern: "/api/sellers/featured", handler: featuredSellersHandler },
   { method: "GET", pattern: "/api/sellers/:id", handler: sellerDetailHandler },
   { method: "GET", pattern: "/api/reviews/featured", handler: featuredReviewsHandler },
+  { method: "POST", pattern: "/api/orders/checkout", handler: checkoutHandler },
+  { method: "GET", pattern: "/api/payments/status", handler: paymentStatusHandler },
   { method: "GET", pattern: "/api/users/me", handler: meHandler },
   { method: "PATCH", pattern: "/api/users/me", handler: patchMeHandler },
   { method: "GET", pattern: "/api/seller-applications/me", handler: applicationStatusHandler },

@@ -21,6 +21,7 @@ export function FilterPanel({ className }: { className?: string }) {
           Category
         </label>
         <select
+          key={`category-${params.get("category") ?? ""}`}
           id="category"
           className={fieldClass}
           defaultValue={params.get("category") ?? ""}
@@ -41,6 +42,7 @@ export function FilterPanel({ className }: { className?: string }) {
           <label>
             <span className="sr-only">Minimum price</span>
             <input
+              key={`min-price-${params.get("minPrice") ?? ""}`}
               type="number"
               min="0"
               step="1"
@@ -53,6 +55,7 @@ export function FilterPanel({ className }: { className?: string }) {
           <label>
             <span className="sr-only">Maximum price</span>
             <input
+              key={`max-price-${params.get("maxPrice") ?? ""}`}
               type="number"
               min="0"
               step="1"
@@ -70,6 +73,7 @@ export function FilterPanel({ className }: { className?: string }) {
           Minimum rating
         </label>
         <select
+          key={`rating-${params.get("minRating") ?? ""}`}
           id="minRating"
           className={fieldClass}
           defaultValue={params.get("minRating") ?? ""}
@@ -89,6 +93,7 @@ export function FilterPanel({ className }: { className?: string }) {
           Software
         </label>
         <input
+          key={`software-${params.get("software") ?? ""}`}
           id="software"
           type="text"
           defaultValue={params.get("software") ?? ""}
@@ -103,6 +108,7 @@ export function FilterPanel({ className }: { className?: string }) {
           Sort
         </label>
         <select
+          key={`sort-${params.get("sort") ?? "newest"}`}
           id="sort"
           className={fieldClass}
           defaultValue={params.get("sort") ?? "newest"}

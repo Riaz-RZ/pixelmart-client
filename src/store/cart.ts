@@ -10,8 +10,8 @@ import { persist } from "zustand/middleware";
 
 export type CartLine = { productId: string; quantity: number };
 
-/** §4.5-adjacent sanity bound — no line ever needs more than this. */
-const MAX_QUANTITY = 99;
+const MAX_QUANTITY = 5;
+const MAX_LINES = 20;
 
 type CartState = {
   lines: CartLine[];
@@ -33,15 +33,16 @@ export const useCartStore = create<CartState>()(
             return {
               lines: state.lines.map((l) =>
                 l.productId === productId
-                  ? { ...l, quantity: Math.min(l.quantity + quantity, MAX_QUANTITY) }
+                  ? { ...l, quantity: Math.min(5, Math.max(1, l.quantity + quantity)) }
                   : l,
               ),
             };
           }
+          if (state.lines.length >= MAX_LINES) return state;
           return {
             lines: [
               ...state.lines,
-              { productId, quantity: Math.min(quantity, MAX_QUANTITY) },
+              { productId, quantity: Math.min(5, Math.max(1, quantity)) },
             ],
           };
         }),

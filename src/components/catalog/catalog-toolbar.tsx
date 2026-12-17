@@ -11,8 +11,8 @@ import { CATEGORIES, SORT_LABELS } from "@/lib/constants";
 import { useCatalogFilters } from "@/hooks/use-catalog-filters";
 import type { CatalogSort, ProductCategory } from "@/types/models";
 
-export function CatalogToolbar({ total }: { total: number }) {
-  const { search, setSearch, activeParams, clearAll, setParam } = useCatalogFilters();
+export function CatalogToolbar({ total, initialSearch = "" }: { total: number; initialSearch?: string }) {
+  const { search, setSearch, activeParams, clearAll, setParam } = useCatalogFilters(initialSearch);
   const params = useSearchParams();
 
   return (
