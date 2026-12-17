@@ -1,42 +1,105 @@
+import { Suspense } from "react";
+
 import { Search } from "lucide-react";
 
+import { CatalogToolbar } from "@/components/catalog/catalog-toolbar";
+import { FilterPanel } from "@/components/catalog/filter-panel";
+import { PaginationBar } from "@/components/catalog/pagination-bar";
+import { StaggerItem } from "@/components/motion/stagger";
+import { ProductCard } from "@/components/product/product-card";
+import { ProductGrid } from "@/components/product/product-grid";
 import { EmptyState } from "@/components/states/empty-state";
+import { apiServer } from "@/lib/api-server";
+import type { Pagination } from "@/types/api";
+import type { ProductSummary } from "@/types/models";
 
-/**
- * Catalog placeholder (Phase 0). The real page is a server component that
- * reads `searchParams` and queries `GET /api/products` (plan §10) — this
- * scaffold already echoes the `q` param to prove URL state round-trips.
- */
+type CatalogData = {
+  products: ProductSummary[];
+  pagination: Pagination;
+};
+
+function singleParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 export default async function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { q } = await searchParams;
-  const query = q?.trim();
+  const params = await searchParams;
+  const apiParams = new URLSearchParams();
+  ["q", "category", "minPrice", "maxPrice", "minRating", "software", "sort", "page"].forEach(
+    (name) => {
+      const value = singleParam(params[name]);
+      if (value) apiParams.set(name, value);
+    },
+  );
+  apiParams.set("limit", "12");
+
+  const data = await apiServer<CatalogData>(
+    `/api/products?${apiParams.toString()}`,
+  );
+  const query = singleParam(params.q)?.trim();
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-        {query ? "Search" : "Explore"}
-      </h1>
-      {query ? (
-        <p className="mt-2 text-sm text-muted-foreground">
-          Results for <span className="font-medium text-foreground">“{query}”</span>
+      <header>
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+          {query ? "Search results" : "Explore"}
+        </h1>
+        <p className="mt-2 text-muted-foreground">
+          {query
+            ? `Results for “${query}”`
+            : "Browse premium digital assets for your next project."}
         </p>
-      ) : (
-        <p className="mt-2 text-sm text-muted-foreground">
-          Browse the full catalog of premium digital assets.
-        </p>
-      )}
+      </header>
 
-      <div className="mt-8 rounded-md border border-border bg-card">
-        <EmptyState
-          icon={Search}
-          title="Filters, sorting and the product grid arrive in Phase 3"
-          description="The URL contract (?q, ?category, ?minPrice, ?sort, ?page) is already specified — the server page will parse it and query the API."
-        />
+      <div className="mt-8">
+        <Suspense fallback={<div className="h-24" aria-hidden="true" />}>
+          <CatalogToolbar total={data.pagination.total} />
+        </Suspense>
       </div>
+
+      <div className="grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <aside
+          aria-label="Catalog filters"
+          className="hidden rounded-md border border-border bg-card p-5 lg:block"
+        >
+          <Suspense fallback={<div className="h-96" aria-hidden="true" />}>
+            <FilterPanel />
+          </Suspense>
+        </aside>
+
+        <section aria-label="Product results" aria-live="polite">
+          {data.products.length === 0 ? (
+            <div className="rounded-md border border-border bg-card">
+              <EmptyState
+                icon={Search}
+                title="No products found"
+                description="Try clearing filters or searching with a broader term."
+              />
+            </div>
+          ) : (
+            <ProductGrid>
+              {data.products.map((product) => (
+                <StaggerItem key={product._id} className="h-full">
+                  <ProductCard product={product} />
+                </StaggerItem>
+              ))}
+            </ProductGrid>
+          )}
+        </section>
+      </div>
+
+      <PaginationBar
+        pagination={data.pagination}
+        searchParams={new URLSearchParams(
+          Object.entries(params).flatMap(([key, value]) =>
+            typeof value === "string" ? [[key, value]] : [],
+          ),
+        )}
+      />
     </div>
   );
 }
