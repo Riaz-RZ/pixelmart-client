@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiGet } from "@/lib/api";
+import { apiGet, apiPost } from "@/lib/api";
 import { queryKeys } from "@/lib/queries/keys";
 import type { SellerApplication } from "@/types/models";
 
@@ -27,4 +27,27 @@ export function applicationHidesSellCta(
   application: ApplicationStatusData["application"] | undefined,
 ): boolean {
   return application?.status === "pending" || application?.status === "approved";
+}
+
+export type SellerApplicationInput = {
+  storeName: string;
+  storeDescription: string;
+  website?: string;
+  motivation?: string;
+};
+
+export function useSubmitSellerApplication() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SellerApplicationInput) =>
+      apiPost<{ application: SellerApplication }>(
+        "/api/seller-applications",
+        input,
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.users.application,
+      });
+    },
+  });
 }

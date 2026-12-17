@@ -18,6 +18,7 @@ import {
 import type {
   CatalogSort,
   Product,
+  Review,
   ReviewSort,
 } from "@/types/models";
 
@@ -542,6 +543,312 @@ function paymentStatusHandler(ctx: MockCtx): MockResult {
 }
 
 /* ------------------------------------------------------------------ *
+ * Wishlist
+ * ------------------------------------------------------------------ */
+
+type ProductIdBody = { productId?: unknown };
+
+function wishlistListHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "buyer") {
+    throw new ApiError(403, "FORBIDDEN", "Only buyer accounts can use the wishlist.");
+  }
+  const ids = user.wishlist ?? [];
+  const products = getDb()
+    .products.filter(
+      (product) => product.status === "approved" && ids.includes(product._id),
+    );
+  return { data: { products } };
+}
+
+function wishlistAddHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "buyer") {
+    throw new ApiError(403, "FORBIDDEN", "Only buyer accounts can use the wishlist.");
+  }
+  const body: ProductIdBody =
+    typeof ctx.body === "object" && ctx.body !== null
+      ? (ctx.body as ProductIdBody)
+      : {};
+  if (typeof body.productId !== "string" || !OBJECT_ID.test(body.productId)) {
+    throw validationError("productId must be a 24-character id.");
+  }
+  const product = getDb().products.find(
+    (candidate) =>
+      candidate._id === body.productId &&
+      candidate.status === "approved",
+  );
+  if (!product) throw notFound("Product not found.");
+
+  user.wishlist = [...new Set([...(user.wishlist ?? []), product._id])];
+  return { data: { productIds: user.wishlist } };
+}
+
+function wishlistRemoveHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "buyer") {
+    throw new ApiError(403, "FORBIDDEN", "Only buyer accounts can use the wishlist.");
+  }
+  const productId = ctx.params.productId;
+  user.wishlist = (user.wishlist ?? []).filter((id) => id !== productId);
+  return { data: { productIds: user.wishlist } };
+}
+
+/* ------------------------------------------------------------------ *
+ * Seller applications
+ * ------------------------------------------------------------------ */
+
+type ApplicationBody = {
+  storeName?: unknown;
+  storeDescription?: unknown;
+  website?: unknown;
+  motivation?: unknown;
+};
+
+function applicationSubmitHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "buyer") {
+    throw new ApiError(403, "FORBIDDEN", "Only buyer accounts can apply.");
+  }
+
+  const existing = getDb().applications.find((item) => item.userId === user._id);
+  if (existing?.status === "pending") {
+    throw new ApiError(409, "CONFLICT", "A seller application is already pending.");
+  }
+  if (existing?.status === "approved") {
+    throw new ApiError(409, "CONFLICT", "Your seller application has already been approved.");
+  }
+
+  const body: ApplicationBody =
+    typeof ctx.body === "object" && ctx.body !== null
+      ? (ctx.body as ApplicationBody)
+      : {};
+  if (typeof body.storeName !== "string" || body.storeName.trim().length < 3 || body.storeName.trim().length > 80) {
+    throw validationError("storeName must contain 3–80 characters.");
+  }
+  if (typeof body.storeDescription !== "string" || body.storeDescription.trim().length < 10 || body.storeDescription.trim().length > 1000) {
+    throw validationError("storeDescription must contain 10–1000 characters.");
+  }
+  if (body.website !== undefined && body.website !== null && typeof body.website !== "string") {
+    throw validationError("website must be a URL.");
+  }
+  if (typeof body.website === "string" && body.website.trim()) {
+    try {
+      const url = new URL(body.website);
+      if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error();
+    } catch {
+      throw validationError("website must be a valid URL.");
+    }
+  }
+  if (body.motivation !== undefined && (typeof body.motivation !== "string" || body.motivation.length > 1000)) {
+    throw validationError("motivation must contain at most 1000 characters.");
+  }
+
+  const now = new Date().toISOString();
+  const application = {
+    userId: user._id,
+    user: { _id: user._id, name: user.name, email: user.email, image: user.image },
+    status: "pending" as const,
+    storeName: body.storeName.trim(),
+    storeDescription: body.storeDescription.trim(),
+    website: typeof body.website === "string" && body.website.trim() ? body.website.trim() : null,
+    motivation: typeof body.motivation === "string" ? body.motivation.trim() : null,
+    submittedAt: now,
+    reviewedAt: null,
+    reviewedBy: null,
+    rejectionReason: null,
+  };
+
+  const index = getDb().applications.findIndex((item) => item.userId === user._id);
+  if (index >= 0) getDb().applications[index] = application;
+  else getDb().applications.push(application);
+  user.sellerApplication = application;
+
+  return { data: { application }, message: "Seller application submitted." };
+}
+
+/* ------------------------------------------------------------------ *
+ * Reviews CRUD
+ * ------------------------------------------------------------------ */
+
+function ownReviewsHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "buyer") {
+    throw new ApiError(403, "FORBIDDEN", "Only buyer accounts can manage reviews.");
+  }
+  const { page, limit } = parsePaging(ctx.query, DEFAULT_PAGE_SIZES.buyerLists);
+  const own = getDb().reviews
+    .filter(
+      (review) =>
+        review.status !== "removed" &&
+        ((review.buyerId !== undefined && review.buyerId === user._id) ||
+          review.buyerName === user.name),
+    )
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const { rows, total, totalPages } = paginate(own, page, limit);
+  return {
+    data: {
+      reviews: rows.map(toPublicReview),
+      pagination: { total, page, limit, totalPages },
+    },
+  };
+}
+
+type ReviewWriteBody = { productId?: unknown; rating?: unknown; comment?: unknown };
+
+function recomputeMockRating(productId: string) {
+  const store = getDb();
+  const product = store.products.find((item) => item._id === productId);
+  if (!product) return;
+  const active = store.reviews.filter(
+    (review) => review.productId === productId && review.status === "active",
+  );
+  const avg = active.length
+    ? active.reduce((sum, review) => sum + review.rating, 0) / active.length
+    : 0;
+  product.rating = {
+    avg: Math.round(avg * 10) / 10,
+    count: active.length,
+  };
+  product.updatedAt = new Date().toISOString();
+}
+
+function createReviewHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "buyer") {
+    throw new ApiError(403, "FORBIDDEN", "Only buyer accounts can create reviews.");
+  }
+  const body: ReviewWriteBody =
+    typeof ctx.body === "object" && ctx.body !== null
+      ? (ctx.body as ReviewWriteBody)
+      : {};
+  if (typeof body.productId !== "string" || !OBJECT_ID.test(body.productId)) {
+    throw validationError("productId must be a 24-character id.");
+  }
+  if (
+    typeof body.rating !== "number" ||
+    !Number.isInteger(body.rating) ||
+    body.rating < 1 ||
+    body.rating > 5
+  ) {
+    throw validationError("rating must be an integer between 1 and 5.");
+  }
+  if (
+    typeof body.comment !== "string" ||
+    body.comment.trim().length < 2 ||
+    body.comment.trim().length > 1000
+  ) {
+    throw validationError("comment must contain 2–1000 characters.");
+  }
+
+  const product = getDb().products.find(
+    (item) => item._id === body.productId && item.status === "approved",
+  );
+  if (!product) throw notFound("Product not found.");
+  if (product.sellerId === user._id) {
+    throw new ApiError(403, "FORBIDDEN", "You cannot review your own product.");
+  }
+  if (
+    getDb().reviews.some(
+      (review) =>
+        review.productId === product._id &&
+        review.status === "active" &&
+        ((review.buyerId !== undefined && review.buyerId === user._id) ||
+          review.buyerName === user.name),
+    )
+  ) {
+    throw new ApiError(409, "CONFLICT", "You have already reviewed this product.");
+  }
+
+  const now = new Date().toISOString();
+  const review: Review = {
+    _id: `675f50cc2b3c4d5e6f7a8f${String(getDb().reviews.length + 1).padStart(2, "0")}`,
+    productId: product._id,
+    productTitle: product.name,
+    buyerId: user._id,
+    buyerName: user.name,
+    buyerImage: user.image,
+    rating: body.rating as 1 | 2 | 3 | 4 | 5,
+    comment: body.comment.trim(),
+    status: "active",
+    createdAt: now,
+    updatedAt: now,
+  };
+  getDb().reviews.push(review);
+  recomputeMockRating(product._id);
+  return {
+    data: {
+      review: toPublicReview(review),
+      productRating: product.rating,
+    },
+  };
+}
+
+function patchReviewHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "buyer") {
+    throw new ApiError(403, "FORBIDDEN", "Only buyer accounts can manage reviews.");
+  }
+  const review = getDb().reviews.find((item) => item._id === ctx.params.id);
+  if (!review || review.status === "removed") throw notFound("Review not found.");
+  if (
+    (review.buyerId !== undefined && review.buyerId !== user._id) ||
+    (review.buyerId === undefined && review.buyerName !== user.name)
+  ) {
+    throw new ApiError(403, "FORBIDDEN", "You can only edit your own review.");
+  }
+
+  const body: ReviewWriteBody =
+    typeof ctx.body === "object" && ctx.body !== null
+      ? (ctx.body as ReviewWriteBody)
+      : {};
+  if (body.rating === undefined && body.comment === undefined) {
+    throw validationError("Provide at least one field to update.");
+  }
+  if (
+    body.rating !== undefined &&
+    (typeof body.rating !== "number" ||
+      !Number.isInteger(body.rating) ||
+      body.rating < 1 ||
+      body.rating > 5)
+  ) {
+    throw validationError("rating must be an integer between 1 and 5.");
+  }
+  if (
+    body.comment !== undefined &&
+    (typeof body.comment !== "string" ||
+      body.comment.trim().length < 2 ||
+      body.comment.trim().length > 1000)
+  ) {
+    throw validationError("comment must contain 2–1000 characters.");
+  }
+
+  if (body.rating !== undefined) review.rating = body.rating as 1 | 2 | 3 | 4 | 5;
+  if (body.comment !== undefined) review.comment = body.comment.trim();
+  review.updatedAt = new Date().toISOString();
+  recomputeMockRating(review.productId);
+  return { data: { review: toPublicReview(review) } };
+}
+
+function deleteReviewHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "buyer") {
+    throw new ApiError(403, "FORBIDDEN", "Only buyer accounts can manage reviews.");
+  }
+  const review = getDb().reviews.find((item) => item._id === ctx.params.id);
+  if (!review || review.status === "removed") throw notFound("Review not found.");
+  if (
+    (review.buyerId !== undefined && review.buyerId !== user._id) ||
+    (review.buyerId === undefined && review.buyerName !== user.name)
+  ) {
+    throw new ApiError(403, "FORBIDDEN", "You can only delete your own review.");
+  }
+  getDb().reviews.splice(getDb().reviews.indexOf(review), 1);
+  recomputeMockRating(review.productId);
+  return { data: { deleted: true } };
+}
+
+/* ------------------------------------------------------------------ *
  * Table — literals before `:params`.
  * ------------------------------------------------------------------ */
 
@@ -559,6 +866,14 @@ export const mockRoutes: MockRoute[] = [
   { method: "GET", pattern: "/api/reviews/featured", handler: featuredReviewsHandler },
   { method: "POST", pattern: "/api/orders/checkout", handler: checkoutHandler },
   { method: "GET", pattern: "/api/payments/status", handler: paymentStatusHandler },
+  { method: "GET", pattern: "/api/users/me/wishlist", handler: wishlistListHandler },
+  { method: "POST", pattern: "/api/users/me/wishlist", handler: wishlistAddHandler },
+  { method: "DELETE", pattern: "/api/users/me/wishlist/:productId", handler: wishlistRemoveHandler },
+  { method: "POST", pattern: "/api/seller-applications", handler: applicationSubmitHandler },
+  { method: "GET", pattern: "/api/reviews/me", handler: ownReviewsHandler },
+  { method: "POST", pattern: "/api/reviews", handler: createReviewHandler },
+  { method: "PATCH", pattern: "/api/reviews/:id", handler: patchReviewHandler },
+  { method: "DELETE", pattern: "/api/reviews/:id", handler: deleteReviewHandler },
   { method: "GET", pattern: "/api/users/me", handler: meHandler },
   { method: "PATCH", pattern: "/api/users/me", handler: patchMeHandler },
   { method: "GET", pattern: "/api/seller-applications/me", handler: applicationStatusHandler },

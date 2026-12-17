@@ -8,8 +8,10 @@ import { Price } from "@/components/product/price";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductGrid } from "@/components/product/product-grid";
 import { PurchaseAffordance } from "@/components/product/purchase-affordance";
+import { WishlistButton } from "@/components/wishlist/wishlist-button";
 import { RatingStars } from "@/components/product/rating-stars";
 import { ReviewCard } from "@/components/reviews/review-card";
+import { ReviewForm } from "@/components/reviews/review-form";
 import { StaggerItem } from "@/components/motion/stagger";
 import { EmptyState } from "@/components/states/empty-state";
 import { apiServer } from "@/lib/api-server";
@@ -132,6 +134,9 @@ export default async function ProductDetailPage({
             </ul>
           ) : null}
           <PurchaseAffordance productId={product._id} />
+          <div className="mt-3">
+            <WishlistButton productId={product._id} />
+          </div>
         </aside>
       </div>
 
@@ -160,6 +165,7 @@ export default async function ProductDetailPage({
             ))}
           </div>
         )}
+        <ReviewForm productId={product._id} />
       </section>
 
       {relatedProducts.length > 0 ? (

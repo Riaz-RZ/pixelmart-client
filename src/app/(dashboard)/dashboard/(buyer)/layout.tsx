@@ -6,7 +6,7 @@ import { requireAuth } from "@/lib/session";
 import type { Role } from "@/types/models";
 
 /**
- * Buyer dashboard section — Overview, Purchases, Downloads, Reviews,
+ * Buyer dashboard section — Overview, Purchases, Reviews,
  * Wishlist, Become a Seller (plan §8).
  *
  * ROUTE_MAP §11 branch:

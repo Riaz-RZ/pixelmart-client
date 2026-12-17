@@ -1,7 +1,6 @@
 import {
   ClipboardList,
   CreditCard,
-  Download,
   DollarSign,
   Heart,
   LayoutDashboard,
@@ -38,7 +37,7 @@ export type NavSection = {
  * used by the navbar and the `/dashboard` role router — they can never disagree.
  *
  * Sellers hold no purchase capability: their list contains NO buyer section
- * (Purchases, Downloads, Reviews, Wishlist, Become a Seller).
+ * (Purchases, Reviews, Wishlist, Become a Seller).
  */
 export const NAV_SECTIONS: Record<Role, NavSection[]> = {
   buyer: [
@@ -46,7 +45,6 @@ export const NAV_SECTIONS: Record<Role, NavSection[]> = {
       items: [
         { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
         { label: "Purchases", href: "/dashboard/orders", icon: ReceiptText },
-        { label: "Downloads", href: "/dashboard/downloads", icon: Download },
         { label: "Reviews", href: "/dashboard/reviews", icon: Star },
         { label: "Wishlist", href: "/dashboard/wishlist", icon: Heart },
       ],
