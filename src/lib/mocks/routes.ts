@@ -21,6 +21,9 @@ import type {
   Product,
   Review,
   ReviewSort,
+  SellerEarnings,
+  SellerSale,
+  SellerStats,
 } from "@/types/models";
 
 /**
@@ -684,6 +687,427 @@ function ownOrderDetailHandler(ctx: MockCtx): MockResult {
 }
 
 /* ------------------------------------------------------------------ *
+ * Seller dashboard
+ * ------------------------------------------------------------------ */
+
+function requireSeller(ctx: MockCtx) {
+  const user = requireUser(ctx.headers);
+  if (user.role !== "seller") {
+    throw new ApiError(403, "FORBIDDEN", "Only seller accounts can access this resource.");
+  }
+  return user;
+}
+
+function sellerProductsHandler(ctx: MockCtx): MockResult {
+  const seller = requireSeller(ctx);
+  const status = ctx.query.get("status");
+  if (status && !["pending", "approved", "rejected", "archived"].includes(status)) {
+    throw validationError("Unknown product status.");
+  }
+  const q = ctx.query.get("q")?.trim().toLowerCase();
+  let products = getDb().products.filter((product) => product.sellerId === seller._id);
+  if (status) products = products.filter((product) => product.status === status);
+  if (q) {
+    products = products.filter((product) =>
+      [product.name, product.category, product.shortDescription]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }
+
+  const sort = ctx.query.get("sort") ?? "newest";
+  products = [...products].sort((a, b) => {
+    if (sort === "price_asc") return a.effectivePrice - b.effectivePrice;
+    if (sort === "price_desc") return b.effectivePrice - a.effectivePrice;
+    if (sort === "best_selling") return b.totalSales - a.totalSales;
+    if (sort === "rating") return b.rating.avg - a.rating.avg;
+    return b.createdAt.localeCompare(a.createdAt);
+  });
+  const { page, limit } = parsePaging(ctx.query, DEFAULT_PAGE_SIZES.dashboardTables);
+  const { rows, total, totalPages } = paginate(products, page, limit);
+  return {
+    data: {
+      products: rows,
+      pagination: { total, page, limit, totalPages },
+    },
+  };
+}
+
+type SellerProductWrite = {
+  name?: unknown;
+  category?: unknown;
+  software?: unknown;
+  shortDescription?: unknown;
+  fullDescription?: unknown;
+  thumbnail?: unknown;
+  previewImages?: unknown;
+  regularPrice?: unknown;
+  discountPrice?: unknown;
+  tags?: unknown;
+};
+
+function assertSellerProductBody(body: SellerProductWrite, creating: boolean): SellerProductWrite {
+  if (
+    creating &&
+    (typeof body.name !== "string" ||
+      body.name.trim().length < 3 ||
+      body.name.trim().length > 120 ||
+      typeof body.category !== "string" ||
+      !CATEGORIES.some((category) => category.value === body.category) ||
+      typeof body.shortDescription !== "string" ||
+      body.shortDescription.trim().length < 10 ||
+      typeof body.fullDescription !== "string" ||
+      body.fullDescription.trim().length < 20 ||
+      typeof body.thumbnail !== "string" ||
+      !/^https:\/\//i.test(body.thumbnail) ||
+      typeof body.regularPrice !== "number")
+  ) {
+    throw validationError("Product fields are incomplete or invalid.");
+  }
+  if (
+    body.regularPrice !== undefined &&
+    (typeof body.regularPrice !== "number" ||
+      body.regularPrice < 0 ||
+      body.regularPrice > 9999)
+  ) {
+    throw validationError("regularPrice must be between 0 and 9999.");
+  }
+  if (
+    body.discountPrice !== undefined &&
+    (typeof body.discountPrice !== "number" ||
+      body.discountPrice < 0)
+  ) {
+    throw validationError("discountPrice must be 0 or greater.");
+  }
+  if (
+    body.thumbnail !== undefined &&
+    (typeof body.thumbnail !== "string" ||
+      !/^https:\/\//i.test(body.thumbnail))
+  ) {
+    throw validationError("thumbnail must be a valid HTTPS URL.");
+  }
+  return body;
+}
+
+function createSellerProductHandler(ctx: MockCtx): MockResult {
+  const seller = requireSeller(ctx);
+  const body: SellerProductWrite =
+    typeof ctx.body === "object" && ctx.body !== null
+      ? (ctx.body as SellerProductWrite)
+      : {};
+  const valid = assertSellerProductBody(body, true);
+  const regularPrice = valid.regularPrice as number;
+  const discountPrice =
+    typeof valid.discountPrice === "number" ? valid.discountPrice : null;
+  if (discountPrice !== null && discountPrice >= regularPrice) {
+    throw validationError("discountPrice must be lower than regularPrice.");
+  }
+  const now = new Date().toISOString();
+  const product: Product = {
+    _id: `675f60${String(getDb().products.length + 1).padStart(18, "0")}`,
+    sellerId: seller._id,
+    sellerName: seller.storeName ?? seller.name,
+    name: (valid.name as string).trim(),
+    category: valid.category as Product["category"],
+    software: typeof valid.software === "string" ? valid.software : null,
+    shortDescription: (valid.shortDescription as string).trim(),
+    fullDescription: (valid.fullDescription as string).trim(),
+    thumbnail: valid.thumbnail as string,
+    previewImages:
+      Array.isArray(valid.previewImages) &&
+      valid.previewImages.every((item) => typeof item === "string")
+        ? (valid.previewImages as string[])
+        : [],
+    regularPrice,
+    discountPrice,
+    effectivePrice: discountPrice ?? regularPrice,
+    tags: Array.isArray(valid.tags)
+      ? valid.tags.filter((tag): tag is string => typeof tag === "string").slice(0, 10)
+      : [],
+    status: "pending",
+    rejectionReason: null,
+    rating: { avg: 0, count: 0 },
+    totalSales: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+  getDb().products.push(product);
+  return { data: { product }, status: 201, message: "Product submitted for review." };
+}
+
+function sellerProductDetailHandler(ctx: MockCtx): MockResult {
+  const seller = requireSeller(ctx);
+  const product = getDb().products.find(
+    (item) => item._id === ctx.params.id && item.sellerId === seller._id,
+  );
+  if (!product) throw notFound("Product not found.");
+  return { data: { product } };
+}
+
+function updateSellerProductHandler(ctx: MockCtx): MockResult {
+  const seller = requireSeller(ctx);
+  const product = getDb().products.find(
+    (item) => item._id === ctx.params.id && item.sellerId === seller._id,
+  );
+  if (!product) throw notFound("Product not found.");
+  const body: SellerProductWrite =
+    typeof ctx.body === "object" && ctx.body !== null
+      ? (ctx.body as SellerProductWrite)
+      : {};
+  assertSellerProductBody(body, false);
+
+  if (typeof body.name === "string") product.name = body.name.trim();
+  if (typeof body.category === "string") product.category = body.category as Product["category"];
+  if (typeof body.software === "string") product.software = body.software;
+  if (typeof body.shortDescription === "string") product.shortDescription = body.shortDescription.trim();
+  if (typeof body.fullDescription === "string") product.fullDescription = body.fullDescription.trim();
+  if (typeof body.thumbnail === "string") product.thumbnail = body.thumbnail;
+  if (Array.isArray(body.previewImages)) product.previewImages = body.previewImages as string[];
+  if (typeof body.regularPrice === "number") product.regularPrice = body.regularPrice;
+  if (typeof body.discountPrice === "number") product.discountPrice = body.discountPrice;
+  if (body.discountPrice === null) product.discountPrice = null;
+  if (typeof body.tags === "string") {
+    product.tags = body.tags.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 10);
+  } else if (Array.isArray(body.tags)) {
+    product.tags = body.tags.filter((tag): tag is string => typeof tag === "string").slice(0, 10);
+  }
+  product.effectivePrice =
+    product.discountPrice !== null && product.discountPrice < product.regularPrice
+      ? product.discountPrice
+      : product.regularPrice;
+  product.status = "pending";
+  product.rejectionReason = null;
+  product.updatedAt = new Date().toISOString();
+  return { data: { product } };
+}
+
+function deleteSellerProductHandler(ctx: MockCtx): MockResult {
+  const seller = requireSeller(ctx);
+  const products = getDb().products;
+  const index = products.findIndex(
+    (item) => item._id === ctx.params.id && item.sellerId === seller._id,
+  );
+  if (index < 0) throw notFound("Product not found.");
+  const product = products[index];
+  if (product.totalSales > 0) {
+    product.status = "archived";
+    product.updatedAt = new Date().toISOString();
+    return { data: { product } };
+  }
+  products.splice(index, 1);
+  return { data: { deleted: true } };
+}
+
+function sellerSalesHandler(ctx: MockCtx): MockResult {
+  const seller = requireSeller(ctx);
+  const ownProductIds = new Set(
+    getDb().products
+      .filter((product) => product.sellerId === seller._id)
+      .map((product) => product._id),
+  );
+  const sales: SellerSale[] = mockOrders
+    .filter((order) => order.status === "paid")
+    .flatMap((order) =>
+      order.items
+        .filter((item) => ownProductIds.has(item.productId))
+        .map((item) => {
+          const gross = item.unitPricePaid * item.quantity;
+          const commission = Math.round(gross * 0.1 * 100) / 100;
+          return {
+            orderNo: order.orderNo,
+            productId: item.productId,
+            title: item.title,
+            thumbnail: item.thumbnail,
+            purchasedAt: order.createdAt,
+            quantity: item.quantity,
+            gross,
+            commission,
+            net: Math.round((gross - commission) * 100) / 100,
+          };
+        }),
+    );
+
+  // Seed representative sales when no live checkout has occurred, so the
+  // seller dashboard remains demonstrable against the contract mock.
+  if (sales.length === 0) {
+    const own = getDb().products.filter(
+      (product) =>
+        product.sellerId === seller._id &&
+        product.status === "approved",
+    );
+    own.slice(0, 4).forEach((product, index) => {
+      const quantity = (index % 2) + 1;
+      const gross = product.effectivePrice * quantity;
+      const commission = Math.round(gross * 0.1 * 100) / 100;
+      sales.push({
+        orderNo: `PM-MOCK${String(index + 1).padStart(4, "0")}`,
+        productId: product._id,
+        title: product.name,
+        thumbnail: product.thumbnail,
+        purchasedAt: new Date(Date.UTC(2026, 10, 20 - index * 3)).toISOString(),
+        quantity,
+        gross,
+        commission,
+        net: Math.round((gross - commission) * 100) / 100,
+      });
+    });
+  }
+
+  const from = ctx.query.get("from");
+  const to = ctx.query.get("to");
+  const filtered = sales.filter((sale) => {
+    if (from && sale.purchasedAt < from) return false;
+    if (to && sale.purchasedAt > to) return false;
+    return true;
+  });
+  filtered.sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt));
+  const { page, limit } = parsePaging(ctx.query, DEFAULT_PAGE_SIZES.dashboardTables);
+  const { rows, total, totalPages } = paginate(filtered, page, limit);
+  return {
+    data: {
+      sales: rows,
+      pagination: { total, page, limit, totalPages },
+    },
+  };
+}
+
+function sellerEarningsHandler(ctx: MockCtx): MockResult {
+  const seller = requireSeller(ctx);
+  const allSales = getSellerAllSales(seller._id);
+  const grossSales = Math.round(
+    allSales.reduce((sum, sale) => sum + sale.gross, 0) * 100,
+  ) / 100;
+  const commission = Math.round(
+    allSales.reduce((sum, sale) => sum + sale.commission, 0) * 100,
+  ) / 100;
+  const earnings: SellerEarnings = {
+    summary: {
+      grossSales,
+      commission,
+      netEarnings: Math.round((grossSales - commission) * 100) / 100,
+      currency: "usd",
+      paidItems: allSales.reduce((sum, sale) => sum + sale.quantity, 0),
+    },
+    history: allSales.map((sale) => ({
+      orderNo: sale.orderNo,
+      date: sale.purchasedAt,
+      productId: sale.productId,
+      title: sale.title,
+      gross: sale.gross,
+      commission: sale.commission,
+      net: sale.net,
+    })),
+  };
+  const { page, limit } = parsePaging(ctx.query, DEFAULT_PAGE_SIZES.dashboardTables);
+  const paged = paginate(earnings.history, page, limit);
+  return {
+    data: {
+      ...earnings,
+      history: paged.rows,
+      pagination: { total: paged.total, page, limit, totalPages: paged.totalPages },
+    },
+  };
+}
+
+function getSellerAllSales(sellerId: string): SellerSale[] {
+  const ownProductIds = new Set(
+    getDb().products
+      .filter((product) => product.sellerId === sellerId)
+      .map((product) => product._id),
+  );
+  const sales: SellerSale[] = mockOrders
+    .filter((order) => order.status === "paid")
+    .flatMap((order) =>
+      order.items
+        .filter((item) => ownProductIds.has(item.productId))
+        .map((item) => {
+          const gross = item.unitPricePaid * item.quantity;
+          const commission = Math.round(gross * 0.1 * 100) / 100;
+          return {
+            orderNo: order.orderNo,
+            productId: item.productId,
+            title: item.title,
+            thumbnail: item.thumbnail,
+            purchasedAt: order.createdAt,
+            quantity: item.quantity,
+            gross,
+            commission,
+            net: Math.round((gross - commission) * 100) / 100,
+          };
+        }),
+    );
+  if (sales.length > 0) return sales;
+  return getDb()
+    .products.filter(
+      (product) => product.sellerId === sellerId && product.status === "approved",
+    )
+    .slice(0, 4)
+    .map((product, index) => {
+      const quantity = (index % 2) + 1;
+      const gross = product.effectivePrice * quantity;
+      const commission = Math.round(gross * 0.1 * 100) / 100;
+      return {
+        orderNo: `PM-MOCK${String(index + 1).padStart(4, "0")}`,
+        productId: product._id,
+        title: product.name,
+        thumbnail: product.thumbnail,
+        purchasedAt: new Date(Date.UTC(2026, 10, 20 - index * 3)).toISOString(),
+        quantity,
+        gross,
+        commission,
+        net: Math.round((gross - commission) * 100) / 100,
+      };
+    });
+}
+
+function sellerStatsHandler(ctx: MockCtx): MockResult {
+  const seller = requireSeller(ctx);
+  const own = getDb().products.filter((product) => product.sellerId === seller._id);
+  const approved = own.filter((product) => product.status === "approved");
+  const sales = getSellerAllSales(seller._id);
+  const grossEarnings = sales.reduce((sum, sale) => sum + sale.gross, 0);
+  const commission = sales.reduce((sum, sale) => sum + sale.commission, 0);
+  const months = [
+    { month: "2026-08", units: 3, gross: 48, net: 43.2 },
+    { month: "2026-09", units: 5, gross: 76, net: 68.4 },
+    { month: "2026-10", units: 7, gross: 112, net: 100.8 },
+    { month: "2026-11", units: sales.length, gross: grossEarnings, net: grossEarnings - commission },
+  ];
+  const rated = approved.filter((product) => product.rating.count > 0);
+  const averageRating = rated.length
+    ? rated.reduce((sum, product) => sum + product.rating.avg, 0) / rated.length
+    : null;
+  const stats: SellerStats = {
+    overview: {
+      totalProducts: own.length,
+      approved: approved.length,
+      pending: own.filter((product) => product.status === "pending").length,
+      rejected: own.filter((product) => product.status === "rejected").length,
+      totalSales: sales.reduce((sum, sale) => sum + sale.quantity, 0),
+      grossEarnings,
+      commission,
+      netEarnings: grossEarnings - commission,
+      averageRating:
+        averageRating === null
+          ? null
+          : Math.round(averageRating * 10) / 10,
+    },
+    monthlySales: months,
+    bestSellers: [...approved]
+      .sort((a, b) => b.totalSales - a.totalSales)
+      .slice(0, 5)
+      .map((product) => ({
+        productId: product._id,
+        title: product.name,
+        thumbnail: product.thumbnail,
+        totalSales: product.totalSales,
+      })),
+  };
+  return { data: stats };
+}
+
+/* ------------------------------------------------------------------ *
  * Wishlist
  * ------------------------------------------------------------------ */
 
@@ -1017,6 +1441,14 @@ export const mockRoutes: MockRoute[] = [
   { method: "POST", pattern: "/api/reviews", handler: createReviewHandler },
   { method: "PATCH", pattern: "/api/reviews/:id", handler: patchReviewHandler },
   { method: "DELETE", pattern: "/api/reviews/:id", handler: deleteReviewHandler },
+  { method: "GET", pattern: "/api/seller/stats", handler: sellerStatsHandler },
+  { method: "GET", pattern: "/api/seller/products", handler: sellerProductsHandler },
+  { method: "POST", pattern: "/api/seller/products", handler: createSellerProductHandler },
+  { method: "GET", pattern: "/api/seller/products/:id", handler: sellerProductDetailHandler },
+  { method: "PATCH", pattern: "/api/seller/products/:id", handler: updateSellerProductHandler },
+  { method: "DELETE", pattern: "/api/seller/products/:id", handler: deleteSellerProductHandler },
+  { method: "GET", pattern: "/api/seller/sales", handler: sellerSalesHandler },
+  { method: "GET", pattern: "/api/seller/earnings", handler: sellerEarningsHandler },
   { method: "GET", pattern: "/api/users/me", handler: meHandler },
   { method: "GET", pattern: "/api/users/me/stats", handler: buyerStatsHandler },
   { method: "PATCH", pattern: "/api/users/me", handler: patchMeHandler },

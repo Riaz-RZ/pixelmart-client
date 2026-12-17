@@ -31,6 +31,14 @@ digital-product marketplace. This file is the *rules*; the docs are the *spec*:
 5. **Docs are the spec.** If code and docs disagree, stop and flag it — don't silently
    diverge. Update the doc in the same change when behavior changes.
 
+## Implementation status
+
+- Phases 0–8 are implemented in the frontend scaffold and mock/API integration.
+- Phase 8 includes seller product CRUD UI, sales, earnings, seller statistics and
+  Recharts-based monthly/best-seller charts.
+- The Downloads buyer navigation item is intentionally removed until private file
+  downloads are implemented by the v2 backend; do not restore it as a placeholder.
+
 ---
 
 ## 1. Stack (fixed — do not substitute)
@@ -254,7 +262,7 @@ secret to `NEXT_PUBLIC_*`. Commit `.env.example`, never `.env*` real values.
 - Install nothing new without stating *why* in the change and confirming the existing
   toolkit can't do it. Suspects to decline: UI kits (shadcn exists), state libs beyond
   Zustand (one store), date/moment (use `Intl`/small helper), CSS-in-JS, axios (`fetch`
-  is wrapped), icon packs (lucide only).
+  is wrapped), icon packs (lucide only). Recharts is required only for dashboard charts.
 - Before creating a component/hook/util: search `src/components`, `src/lib`, `src/hooks`.
   Three similar dashboards tables → **one** `DataTable`. Two price renderers → one `Price`.
 - Query duplication: endpoint logic lives once in `lib/queries/**`; components import

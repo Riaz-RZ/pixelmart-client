@@ -255,6 +255,37 @@ export type SellerStats = {
   }[];
 };
 
+export type SellerSale = {
+  orderNo: string;
+  productId: string;
+  title: string;
+  thumbnail: string;
+  purchasedAt: string;
+  quantity: number;
+  gross: number;
+  commission: number;
+  net: number;
+};
+
+export type SellerEarnings = {
+  summary: {
+    grossSales: number;
+    commission: number;
+    netEarnings: number;
+    currency: "usd";
+    paidItems: number;
+  };
+  history: {
+    orderNo: string;
+    date: string;
+    productId: string;
+    title: string;
+    gross: number;
+    commission: number;
+    net: number;
+  }[];
+};
+
 /** §5.8c — admin dashboard overview. */
 export type AdminStats = {
   totals: {
