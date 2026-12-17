@@ -2,24 +2,41 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
+import { CartBadge } from "@/components/layout/cart-badge";
 import { Logo } from "@/components/layout/logo";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { NAV_LINKS } from "@/components/layout/nav-links";
+import { NavCta } from "@/components/layout/nav-cta";
 import { SearchBar } from "@/components/layout/search-bar";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import { cn } from "@/lib/utils";
 
 /**
- * Public navbar (DESIGN_SYSTEM §9.1): sticky, blurred, hairline bottom.
- * 64px tall; search ≥ md; full links ≥ lg; hamburger < lg.
+ * Public navbar (DESIGN_SYSTEM §9.1): sticky, blurred, hairline bottom,
+ * 64px tall; shadow after 8px scroll (never hides — cart stays reachable);
+ * search ≥ lg; full links ≥ lg; hamburger < lg.
  */
 export function Navbar() {
   const pathname = usePathname();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md">
+    <header
+      className={cn(
+        "sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md",
+        scrolled && "shadow-sm",
+      )}
+    >
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-sm focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
@@ -53,8 +70,10 @@ export function Navbar() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          <SearchBar className="hidden md:block" />
+          <SearchBar className="hidden lg:block" />
+          <NavCta />
           <ThemeToggle />
+          <CartBadge />
           <div className="hidden sm:block">
             <UserMenu />
           </div>

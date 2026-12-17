@@ -280,11 +280,11 @@ alpha, never a glow border.
 
 | Card | Anatomy | Notes |
 |---|---|---|
-| **ProductCard** (`product/product-card.tsx`) | 4:3 image (badge slot top-left) → `p-4`: title (`h4`, 2-line clamp) → seller name (`body-sm`, muted) → footer row: `Price` (display font, 20px) + `RatingStars` (16px) → hover: image scale 1.03 (400ms), lift, reveal **one** action (heart or Add-to-cart) | fixed footer alignment across grid rows; whole card is one `<Link>` — nested buttons use `e.preventDefault()` |
+| **ProductCard** (`product/product-card.tsx`) | 4:3 image (badge slot top-left) → `p-4`: title (`h3` — always one level below the page's section heading —, 2-line clamp) → seller name (`body-sm`, muted) → footer row: `Price` (display font, 20px) + `RatingStars` (16px) → hover: image scale 1.03 (400ms), lift, reveal **one** action (heart or Add-to-cart) | fixed footer alignment across grid rows; whole card is one `<Link>` — nested buttons use `e.preventDefault()` |
 | **StatCard** (`dashboard/stat-card.tsx`) | `label` eyebrow → big number (`font-display` 30px, `tabular-nums`) → delta chip (success/destructive, arrow icon) → optional sparkline | dashboard only; 2-up mobile, 4-up desktop |
 | **ReviewCard** | avatar + name + `RatingStars` + date (`caption`) → body text | no hover lift |
-| **FeatureCard** (home) | icon in 40px `--surface-3` square → `h4` → `body-sm` muted | editorial home sections |
-| **SellerCard** | logo/avatar → store name → stats row (products, rating) | used on home + seller strip |
+| **FeatureCard** (home) | icon in 40px `--surface-3` square → `h3` → `body-sm` muted | editorial home sections |
+| **SellerCard** | logo/avatar → store name → stats row (product count) | used on home + seller strip |
 | **ChartCard** (`dashboard/chart-card.tsx`) | `h4` title + optional segmented control → chart area min-h-[280px] → `caption` source note | recharts, themed with tokens only |
 | **Dialog/confirm** | `h4` title → `body-sm` message → action row right-aligned (cancel `outline`, confirm `destructive` or `default`) | reason-required variants add `Textarea` + counter (5–500) |
 
@@ -381,7 +381,8 @@ badge text is never truncated (tooltip only for long free text); role badges —
 - Height 64px, `sticky top-0 z-40`, `bg-background/80 backdrop-blur-md`,
   bottom hairline `border-border`.
 - Left: logo (24px) · Center (`lg+`): Home, Explore (`/products`), AI Discover,
-  Sellers→`/sellers/featured` link · Right: Search (icon → `/products` or inline field
+  Sellers→`/#sellers` (home anchor — there is no `/sellers` list route,
+  ROUTE_MAP §5) · Right: Search (icon → `/products` or inline field
   `lg+`), theme toggle, cart badge (`CartBadge`, hidden for seller/admin), user menu.
 - **CTA:** "Sell" (`brand-ghost`) for buyers; "Seller Dashboard"/"Admin Dashboard"
   (secondary) for the respective roles — per nav matrix, `ROUTE_MAP.md` §10.

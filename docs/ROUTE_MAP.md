@@ -198,6 +198,7 @@ Navbar (public shell):
 | Item | guest | buyer | seller | admin |
 |---|:---:|:---:|:---:|:---:|
 | Home · Explore · AI Discover | ✅ | ✅ | ✅ | ✅ |
+| Sellers (→ `/#sellers`, home anchor) | ✅ | ✅ | ✅ | ✅ |
 | Search (→ `/products?q=`) | ✅ | ✅ | ✅ | ✅ |
 | Buy / Add-to-cart / wishlist CTA on a product | ✅ (cart is local) | ✅ | ❌ hint: *"Seller accounts can't purchase"* | ❌ |
 | Cart badge + drawer (`/cart`) | ✅ | ✅ | ❌ | ❌ |

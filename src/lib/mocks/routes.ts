@@ -330,6 +330,13 @@ function meHandler(ctx: MockCtx): MockResult {
   return { data: { user: requireUser(ctx.headers) } };
 }
 
+/** §6.6 — own application status: full record or `{ status: "none" }`. */
+function applicationStatusHandler(ctx: MockCtx): MockResult {
+  const user = requireUser(ctx.headers);
+  const application = getDb().applications.find((a) => a.userId === user._id);
+  return { data: { application: application ?? { status: "none" } } };
+}
+
 type ProfilePatch = {
   name?: unknown;
   phone?: unknown;
@@ -436,4 +443,5 @@ export const mockRoutes: MockRoute[] = [
   { method: "GET", pattern: "/api/reviews/featured", handler: featuredReviewsHandler },
   { method: "GET", pattern: "/api/users/me", handler: meHandler },
   { method: "PATCH", pattern: "/api/users/me", handler: patchMeHandler },
+  { method: "GET", pattern: "/api/seller-applications/me", handler: applicationStatusHandler },
 ];

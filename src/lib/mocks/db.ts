@@ -1,5 +1,11 @@
 import { ApiError } from "@/lib/api";
-import type { Product, Review, SellerPublic, User } from "@/types/models";
+import type {
+  Product,
+  Review,
+  SellerApplication,
+  SellerPublic,
+  User,
+} from "@/types/models";
 import { SEED_PRODUCTS, SEED_REVIEWS, SEED_USERS } from "@/lib/mocks/fixtures";
 
 /**
@@ -16,6 +22,8 @@ export type MockDb = {
   users: User[];
   products: Product[];
   reviews: Review[];
+  /** Seller applications (§6.6) — Phase 7 seeds pending fixtures. */
+  applications: SellerApplication[];
   /** Profiles for callers that aren't fixture users (real signups). */
   dynamicUsers: Map<string, User>;
 };
@@ -28,6 +36,7 @@ export function getDb(): MockDb {
       users: [...SEED_USERS],
       products: [...SEED_PRODUCTS],
       reviews: [...SEED_REVIEWS],
+      applications: [],
       dynamicUsers: new Map(),
     };
   }

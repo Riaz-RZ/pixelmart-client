@@ -18,17 +18,7 @@ import {
 import { signOut, useSession } from "@/lib/auth-client";
 import { clearJwtToken } from "@/lib/jwt-token";
 import { getDashboardRoot, isRole } from "@/lib/rbac";
-import { cn } from "@/lib/utils";
-
-/** First letters of up to two name words ("Ada Lovelace" → "AL"). */
-function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  return words
-    .slice(0, 2)
-    .map((word) => word[0]!.toUpperCase())
-    .join("");
-}
+import { cn, initialsOf } from "@/lib/utils";
 
 /**
  * Navbar account control (DESIGN_SYSTEM §9.2):

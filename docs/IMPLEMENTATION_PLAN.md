@@ -208,9 +208,13 @@ pixelmart-client/
     │   │   ├── theme-provider.tsx  query-provider.tsx  motion-provider.tsx
     │   ├── layout/
     │   │   ├── navbar.tsx  footer.tsx  mobile-nav.tsx  user-menu.tsx  cart-badge.tsx
+    │   │   ├── nav-links.ts  nav-cta.tsx  search-bar.tsx  logo.tsx  theme-toggle.tsx
     │   ├── product/
     │   │   ├── product-card.tsx  product-grid.tsx  price.tsx  rating-stars.tsx
     │   │   ├── product-gallery.tsx  tag-list.tsx  file-badges.tsx
+    │   ├── home/                     # home sections (server components)
+    │   │   ├── hero.tsx  section-heading.tsx  home-section.tsx  product-section.tsx
+    │   │   ├── category-chips.tsx  seller-card.tsx  features-section.tsx
     │   ├── catalog/
     │   │   ├── search-bar.tsx  filter-panel.tsx  active-filter-chips.tsx
     │   │   ├── sort-select.tsx  pagination-bar.tsx  catalog-toolbar.tsx
