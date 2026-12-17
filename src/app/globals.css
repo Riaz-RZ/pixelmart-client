@@ -1,0 +1,219 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ---------------------------------------------------------------------------
+   Light theme (paper ladder) — DESIGN_SYSTEM §2.2
+--------------------------------------------------------------------------- */
+:root {
+  --background: #fafaf9;
+  --foreground: #141419;
+
+  --card: #ffffff;
+  --card-foreground: #141419;
+
+  --popover: #ffffff;
+  --popover-foreground: #141419;
+
+  --primary: #f5b301;
+  --primary-hover: #db9c00;
+  --primary-foreground: #14100e;
+
+  --secondary: #f4f4f5;
+  --secondary-foreground: #141419;
+
+  --muted: #f4f4f5;
+  --muted-foreground: #6b6f7a;
+
+  --accent: #fff9e6;
+  --accent-foreground: #141419;
+
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+
+  --border: rgba(10, 11, 16, 0.1);
+  --input: #e9e9eb;
+  --ring: #8a6100;
+
+  --brand: #f5b301;
+  --brand-foreground: #14100e;
+  --brand-text: #8a6100;
+
+  --success: #16a34a;
+  --warning: #d97706;
+  --info: #0284c7;
+
+  --surface-2: #f4f4f5;
+  --surface-3: #e9e9eb;
+}
+
+/* ---------------------------------------------------------------------------
+   Dark theme (ink ladder) — the signature theme
+--------------------------------------------------------------------------- */
+.dark {
+  --background: #0a0b10;
+  --foreground: #e7e8ec;
+
+  --card: #121319;
+  --card-foreground: #e7e8ec;
+
+  --popover: #171922;
+  --popover-foreground: #e7e8ec;
+
+  --primary: #f5b301;
+  --primary-hover: #ffc933;
+  --primary-foreground: #14100e;
+
+  --secondary: #1e2029;
+  --secondary-foreground: #e7e8ec;
+
+  --muted: #171922;
+  --muted-foreground: #9ba1ae;
+
+  --accent: #1e2029;
+  --accent-foreground: #e7e8ec;
+
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+
+  --border: rgba(255, 255, 255, 0.08);
+  --input: #1e2029;
+  --ring: #f5b301;
+
+  --brand: #f5b301;
+  --brand-foreground: #14100e;
+  --brand-text: #f5b301;
+
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --info: #38bdf8;
+
+  --surface-2: #171922;
+  --surface-3: #1e2029;
+}
+
+/* ---------------------------------------------------------------------------
+   Tailwind 4 theme — semantic tokens exposed as utilities
+--------------------------------------------------------------------------- */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-text: var(--brand-text);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-space-grotesk);
+  --font-mono: var(--font-jetbrains-mono);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --shadow-glow: 0 8px 32px rgba(245, 179, 1, 0.18);
+
+  --ease-out-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --duration-tap: 150ms;
+  --duration-base: 250ms;
+  --duration-enter: 400ms;
+}
+
+/* Skeleton shimmer keyframes (used by the `animate-shimmer` utility below) */
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Base
+--------------------------------------------------------------------------- */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    /* next/font variables are declared on <body>; @theme inline vars are not
+       emitted as CSS custom properties, so base rules must use these directly. */
+    font-family: var(--font-inter);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Headings always wear the display face (DESIGN_SYSTEM §2.3) */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-space-grotesk);
+    letter-spacing: -0.01em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Skeleton shimmer (CSS-only, DESIGN_SYSTEM §10) */
+@utility animate-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklab, var(--foreground) 6%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* Reduced motion: kill all non-essential motion globally */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
