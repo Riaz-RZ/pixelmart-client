@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar";
 import type { Role } from "@/lib/rbac";
@@ -27,9 +29,13 @@ export function DashboardShell({
       </a>
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-card lg:flex">
         <div className="flex h-16 items-center border-b border-border px-5">
-          <span className="font-display text-base font-bold tracking-tight">
+          <Link
+            href="/"
+            aria-label="PixelMart — go to home page"
+            className="cursor-pointer font-display text-base font-bold tracking-tight transition-colors hover:text-primary-hover"
+          >
             Pixel<span className="text-brand-text">Mart</span>
-          </span>
+          </Link>
           <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             {role}
           </span>
