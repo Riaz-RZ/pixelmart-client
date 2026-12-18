@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       // Product thumbnails / avatars — final host tracked by OPEN_QUESTIONS Q7
-      { protocol: "https", hostname: "i.ibb.co" },
+      { protocol: "https", hostname: "**" },
       { protocol: "https", hostname: "images.unsplash.com" },
     ],
   },
