@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -8,12 +9,15 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Textarea } from "@/components/ui/textarea";
 import {
   useAdminUsers,
   useChangeUserRole,
   useChangeUserStatus,
 } from "@/lib/queries/admin";
-import type { Role, UserStatus } from "@/types/models";
+import type { Role, User, UserStatus } from "@/types/models";
 
 export default function AdminUsersPage() {
   const router = useRouter();
@@ -60,9 +64,7 @@ export default function AdminUsersPage() {
                   <select aria-label={`Role for ${user.name}`} value={user.role} onChange={(event) => changeRole.mutate({ id: user._id, role: event.target.value as Role }, { onSuccess: () => toast.success("User role updated."), onError: (error) => toast.error(error.message) })} className="h-9 rounded-sm border border-input bg-card px-2 text-sm">
                     <option value="buyer">Buyer</option><option value="seller">Seller</option><option value="admin">Admin</option>
                   </select>
-                  <select aria-label={`Status for ${user.name}`} value={user.status} onChange={(event) => changeStatus.mutate({ id: user._id, status: event.target.value as UserStatus }, { onSuccess: () => toast.success("User status updated."), onError: (error) => toast.error(error.message) })} className="h-9 rounded-sm border border-input bg-card px-2 text-sm">
-                    <option value="active">Active</option><option value="blocked">Blocked</option>
-                  </select>
+                  <StatusControl user={user} changeStatus={changeStatus} />
                 </div>
               </div>
             </Card>
@@ -70,5 +72,134 @@ export default function AdminUsersPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Status control: clicking "Blocked" on an active user opens a Popover where
+ * the admin must write a 5–500 char reason before confirming (contract §6.9).
+ * Unblock needs no reason — the server clears the stored one.
+ */
+function StatusControl({
+  user,
+  changeStatus,
+}: {
+  user: User;
+  changeStatus: ReturnType<typeof useChangeUserStatus>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const isBlocked = user.status === "blocked";
+  const canBlock = reason.trim().length >= 5;
+
+  function close() {
+    setOpen(false);
+    setReason("");
+  }
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setReason("");
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          aria-label={`Status for ${user.name}`}
+          className="h-9 rounded-sm border border-input bg-card px-3 text-sm"
+        >
+          {isBlocked ? "Blocked" : "Active"}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="space-y-3">
+        {isBlocked ? (
+          <>
+            <div>
+              <p className="font-display text-sm font-semibold">Unblock user</p>
+              <p className="text-sm text-muted-foreground">
+                {user.name} can sign in again immediately.
+              </p>
+            </div>
+            {user.blockReason ? (
+              <p className="rounded-sm border border-border bg-muted p-2 text-sm text-muted-foreground">
+                <span className="font-medium text-foreground">Reason: </span>
+                {user.blockReason}
+              </p>
+            ) : null}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={close}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                loading={changeStatus.isPending}
+                onClick={() =>
+                  changeStatus.mutate(
+                    { id: user._id, status: "active" },
+                    {
+                      onSuccess: () => {
+                        toast.success("User unblocked.");
+                        close();
+                      },
+                      onError: (error) => toast.error(error.message),
+                    },
+                  )
+                }
+              >
+                Unblock
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <p className="font-display text-sm font-semibold">Block user</p>
+              <p className="text-sm text-muted-foreground">
+                {user.name} loses every authenticated action immediately. A reason
+                is required (5–500 characters).
+              </p>
+            </div>
+            <Textarea
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Why are you blocking this user?"
+              minLength={5}
+              maxLength={500}
+              aria-label={`Block reason for ${user.name}`}
+            />
+            <p className="text-xs text-muted-foreground">
+              {reason.trim().length}/500 characters
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={close}>
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                loading={changeStatus.isPending}
+                disabled={!canBlock}
+                onClick={() =>
+                  changeStatus.mutate(
+                    { id: user._id, status: "blocked", reason: reason.trim() },
+                    {
+                      onSuccess: () => {
+                        toast.success("User blocked.");
+                        close();
+                      },
+                      onError: (error) => toast.error(error.message),
+                    },
+                  )
+                }
+              >
+                Block
+              </Button>
+            </div>
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }

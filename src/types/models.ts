@@ -56,6 +56,8 @@ export type User = {
   email: string;
   role: Role;
   status: UserStatus;
+  /** Admin-only (§6.9): set when blocked, cleared on unblock. */
+  blockReason?: string | null;
   image: string | null;
   phone: string | null;
   bio: string | null;

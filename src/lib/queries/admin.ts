@@ -217,8 +217,20 @@ export function useChangeUserRole() {
 export function useChangeUserStatus() {
   const invalidate = useAdminInvalidation();
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: UserStatus }) =>
-      apiPatch<{ user: User }>(`/api/admin/users/${id}/status`, { status }),
+    mutationFn: ({
+      id,
+      status,
+      reason,
+    }: {
+      id: string;
+      status: UserStatus;
+      /** Required (5–500) when blocking; ignored on unblock. */
+      reason?: string;
+    }) =>
+      apiPatch<{ user: User }>(`/api/admin/users/${id}/status`, {
+        status,
+        ...(status === "blocked" && reason ? { reason } : {}),
+      }),
     onSuccess: invalidate,
   });
 }
