@@ -93,7 +93,10 @@ export default async function ProductsPage({
               />
             </div>
           ) : (
-            <ProductGrid>
+            // key: remount the stagger on any query change — otherwise the
+            // reused Stagger instance (whileInView once:true) leaves newly
+            // mounted cards stuck at opacity:0 after client-side pagination.
+            <ProductGrid key={apiParams.toString()}>
               {data.products.map((product) => (
                 <StaggerItem key={product._id} className="h-full">
                   <ProductCard product={product} />
