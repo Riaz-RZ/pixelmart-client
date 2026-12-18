@@ -100,7 +100,12 @@ async function request<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
         headers: requestHeaders,
         body: body !== undefined ? JSON.stringify(body) : undefined,
         cache: rest.cache ?? "no-store",
-        credentials: "include",
+        // No `credentials: "include"`: this API is cross-origin
+        // (NEXT_PUBLIC_API_URL) and authenticates with a Bearer JWT, never
+        // cookies. Sending credentials would make the browser REQUIRE
+        // `Access-Control-Allow-Credentials: true`, which the server
+        // deliberately does not send (single exact origin, no cookies) —
+        // every response would be blocked by CORS.
       });
     } catch {
       throw new ApiError(0, "NETWORK_ERROR", "Cannot reach the PixelMart API.");

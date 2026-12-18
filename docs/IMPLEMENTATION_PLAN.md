@@ -19,7 +19,7 @@ below:
 | B1 | `pixelmart-server` currently contains **only `docs/`** — the API contract explicitly says *"design contract only — no endpoints are implemented yet."* | Build **against the contract**, behind a thin fetch seam so a mock adapter can be swapped in before the API exists (§5.2). |
 | B2 | All Express routes live under `/api` and return one envelope: `{ success, message, data }` / `{ success:false, message, code }`. | One `apiFetch()` wrapper parses it; `code` (not the message) drives UI branching (§13). |
 | B3 | **Better Auth runs in this Next.js app** (`/api/auth/*`), with a MongoDB adapter, `admin()` + `jwt()` plugins, Google + email/password. Express is a pure resource server that verifies our JWT via JWKS. | We own auth config, session, token minting and role routing (§7). |
-| B4 | Password rule: **≥6 chars, 1 uppercase, 1 lowercase**. Email verification and password reset are **forbidden** (the six-collection rule depends on it). | Client mirrors the rule; do **not** enable `sendVerificationEmail` / `sendResetPassword` or Better Auth creates a 7th collection. |
+| B4 | Password rule: **≥6 chars, 1 uppercase, 1 lowercase**. Email verification and password reset are **forbidden** (assignment rule). | Client mirrors the rule; do **not** enable `sendVerificationEmail` / `sendResetPassword`. The `verification` collection exists only for OAuth state (approved 8-collection deviation — backend AGENTS §2). |
 | B5 | New users are always `role: "buyer"`, `status: "active"` (server-forced). Seller only via admin approval; admin only via script. | Signup UI never offers a role picker (§7.4). |
 | B6 | 3 roles, ~78 endpoints, three dashboard families (`/api/users/me/stats`, `/api/seller/*`, `/api/admin/*`). | Three role-specific dashboard sections with their own nav and guards (§8). |
 | B7 | Catalog supports `q, category, minPrice, maxPrice, minRating, fileType, software, sort, page, limit` composing into **one** query, returning `pagination { total, page, limit, totalPages }`. | URL search params are the single source of truth for the catalog (§10). |
@@ -423,8 +423,9 @@ Decisions:
   additional fields.** They are read from their own Express endpoints
   (`GET /api/seller-applications/me`, `GET /api/users/me/wishlist`) — one source of truth,
   and no risk of Better Auth stripping or double-writing them.
-- **Never enable** email verification or password reset — Better Auth would create a
-  `verification` collection and break the backend's six-collection rule (B4).
+- **Never enable** email verification or password reset — the assignment forbids them.
+  (`verification` itself exists for OAuth state only; 8 collections total is the
+  approved deviation, backend AGENTS §2.)
 - `databaseHooks` is the privilege-escalation backstop: any client-supplied `role`/`status`
   is discarded on create.
 

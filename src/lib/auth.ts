@@ -13,8 +13,9 @@ import { MongoClient } from "mongodb";
  * - `jwt()` issues the API token + JWKS that Express verifies.
  * - `databaseHooks` is the privilege-escalation backstop: every signup is
  *   forced to `role: "buyer"`, `status: "active"` regardless of payload.
- * - Email verification / password reset stay OFF: they would create a
- *   `verification` collection and break the backend's six-collection rule.
+ * - Email verification / password reset stay OFF — the assignment forbids
+ *   them. (`verification` exists only for OAuth state; see backend AGENTS §2,
+ *   the approved 8-collection deviation.)
  *
  * Mounted at `/api/auth/[...all]` — the ONLY route handler in this app
  * (plan §4, structure rule 2).

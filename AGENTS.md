@@ -249,8 +249,12 @@ secret to `NEXT_PUBLIC_*`. Commit `.env.example`, never `.env*` real values.
 ## 12. Better Auth configuration
 
 - `lib/auth.ts` (server-only): `betterAuth({ database: mongodbAdapter(db), plugins:
-  [admin(), jwt({ secret, jwks… })], socialProviders: { google }, session: { cookieCache } })`
+  [admin(), jwt()], socialProviders: { google }, session: { cookieCache } })`
   — mirrors the proven `mentorlagbe-client` pattern; mounts at `app/api/auth/[...all]`.
+  **Plain `jwt()`** (no custom keyring / `secondaryStorage`): signing keys live in
+  Better Auth's `jwks` collection and sessions MUST persist to MongoDB — the earlier
+  static-keyring + in-memory-storage attempts broke login (backend AGENTS §2, the
+  approved 8-collection deviation).
 - **Signup forces `role: "buyer"`** server-side (no client-supplied role).
 - `lib/auth-client.ts`: `createAuthClient()` — `useSession`, `signOut`,
   `getSession({ query: { disableCookieCache: true } })` for role transitions.
