@@ -108,7 +108,7 @@ function StatusControl({
       <PopoverTrigger asChild>
         <button
           aria-label={`Status for ${user.name}`}
-          className="h-9 rounded-sm border border-input bg-card px-3 text-sm"
+          className="h-9 cursor-pointer rounded-sm border border-input bg-card px-3 text-sm"
         >
           {isBlocked ? "Blocked" : "Active"}
         </button>

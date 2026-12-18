@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  * dialog; `loading` keeps the resting width and sets `aria-busy`.
  */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm font-medium transition-[color,background-color,box-shadow,transform] duration-tap ease-out-emphasized disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 active:scale-[0.98] aria-busy:opacity-90",
+  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-sm font-medium transition-[color,background-color,box-shadow,transform] duration-tap ease-out-emphasized disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 active:scale-[0.98] aria-busy:opacity-90",
   {
     variants: {
       variant: {

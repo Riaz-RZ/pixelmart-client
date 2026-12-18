@@ -95,7 +95,7 @@ export function CatalogToolbar({ total, initialSearch = "" }: { total: number; i
               key={`${name}-${value}`}
               type="button"
               onClick={() => setParam(name, undefined)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-xs font-medium text-accent-foreground"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-3 text-xs font-medium text-accent-foreground"
               aria-label={`Remove ${label} filter`}
             >
               {label}
@@ -107,7 +107,7 @@ export function CatalogToolbar({ total, initialSearch = "" }: { total: number; i
           <button
             type="button"
             onClick={clearAll}
-            className="h-8 text-xs font-medium text-brand-text underline-offset-4 hover:underline"
+            className="h-8 cursor-pointer text-xs font-medium text-brand-text underline-offset-4 hover:underline"
           >
             Clear all
           </button>

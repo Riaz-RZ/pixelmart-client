@@ -79,7 +79,7 @@ export function UserMenu() {
         <button
           type="button"
           aria-label={`Account menu for ${session.user.name}`}
-          className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground transition-transform duration-tap hover:scale-105 focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground transition-transform duration-tap hover:scale-105 focus-visible:outline-2 focus-visible:outline-ring"
         >
           {initialsOf(session.user.name)}
         </button>
