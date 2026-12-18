@@ -4,9 +4,9 @@ import { FeaturesSection } from "@/components/home/features-section";
 import { Hero } from "@/components/home/hero";
 import { HomeSection } from "@/components/home/home-section";
 import { ProductSection } from "@/components/home/product-section";
+import { ReviewCarousel } from "@/components/home/review-carousel";
 import { SellerCard, type FeaturedSeller } from "@/components/home/seller-card";
 import { Stagger, StaggerItem } from "@/components/motion/stagger";
-import { ReviewCard } from "@/components/reviews/review-card";
 import { EmptyState } from "@/components/states/empty-state";
 import { Button } from "@/components/ui/button";
 import { apiServer } from "@/lib/api-server";
@@ -120,13 +120,7 @@ export default async function HomePage() {
           />
         }
       >
-        <Stagger className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {reviews.reviews.map((review) => (
-            <StaggerItem key={review._id}>
-              <ReviewCard review={review} />
-            </StaggerItem>
-          ))}
-        </Stagger>
+        <ReviewCarousel reviews={reviews.reviews} />
       </HomeSection>
 
       <FeaturesSection />

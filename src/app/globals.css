@@ -154,6 +154,18 @@
   }
 }
 
+/* Home "Loved by buyers" marquee: the card set is rendered twice and the
+   track slides by exactly one set (-50%) plus half of the gap-6 seam so the
+   loop is seamless. Paused from the component on hover. */
+@keyframes review-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(calc(-50% - 12px));
+  }
+}
+
 /* ---------------------------------------------------------------------------
    Base
 --------------------------------------------------------------------------- */
