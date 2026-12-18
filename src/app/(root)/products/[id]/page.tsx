@@ -12,6 +12,7 @@ import { WishlistButton } from "@/components/wishlist/wishlist-button";
 import { RatingStars } from "@/components/product/rating-stars";
 import { ReviewCard } from "@/components/reviews/review-card";
 import { ReviewForm } from "@/components/reviews/review-form";
+import { ScrollToHash } from "@/components/product/scroll-to-hash";
 import { StaggerItem } from "@/components/motion/stagger";
 import { EmptyState } from "@/components/states/empty-state";
 import { apiServer } from "@/lib/api-server";
@@ -65,6 +66,7 @@ export default async function ProductDetailPage({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <ScrollToHash />
       <nav aria-label="Breadcrumb" className="mb-6 text-sm text-muted-foreground">
         <Link href="/products" className="hover:text-foreground">Explore</Link>
         <span aria-hidden="true"> / </span>
@@ -147,7 +149,7 @@ export default async function ProductDetailPage({
         <ProductDescription markdown={product.fullDescription} />
       </section>
 
-      <section className="mt-12" aria-labelledby="reviews-heading">
+      <section id="reviews" className="mt-12 scroll-mt-24" aria-labelledby="reviews-heading">
         <h2 id="reviews-heading" className="font-display text-2xl font-bold">
           Reviews
         </h2>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { useSession } from "@/lib/auth-client";
 import { useCreateReview } from "@/lib/queries/reviews";
 
 export function ReviewForm({ productId }: { productId: string }) {
+  const router = useRouter();
   const { data: session } = useSession();
   const create = useCreateReview();
   const [rating, setRating] = useState<1 | 2 | 3 | 4 | 5>(5);
@@ -28,6 +30,8 @@ export function ReviewForm({ productId }: { productId: string }) {
             onSuccess: () => {
               setComment("");
               toast.success("Review submitted.");
+              // Land on the dashboard page that lists your reviews.
+              router.push("/dashboard/reviews");
             },
             onError: () => toast.error("Could not submit your review."),
           },

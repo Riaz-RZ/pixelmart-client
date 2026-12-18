@@ -86,6 +86,14 @@ function OrderDetailContent({ id }: { id: string }) {
                   <p className="mt-1 text-sm text-muted-foreground">
                     {item.sellerName} · Quantity {item.quantity}
                   </p>
+                  {order.payment.status === "paid" ? (
+                    <Link
+                      href={`/products/${encodeURIComponent(item.productId)}#reviews`}
+                      className="mt-2 inline-block text-sm font-medium text-brand-text hover:underline"
+                    >
+                      Write review
+                    </Link>
+                  ) : null}
                 </div>
                 <p className="shrink-0 font-mono text-sm font-semibold">
                   {formatMoney(item.unitPricePaid * item.quantity)}
