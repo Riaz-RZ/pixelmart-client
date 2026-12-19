@@ -42,7 +42,13 @@ export type OrderListParams = {
   status?: OrderStatus;
 };
 
-export type ReviewListParams = { page?: number; limit?: number };
+export type ReviewListParams = {
+  page?: number;
+  limit?: number;
+  /** Seller reviews filter — own products only (contract §6.14). */
+  productId?: string;
+  rating?: number;
+};
 
 export type AdminUserListParams = {
   q?: string;
