@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -79,9 +80,19 @@ export function UserMenu() {
         <button
           type="button"
           aria-label={`Account menu for ${session.user.name}`}
-          className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground transition-transform duration-tap hover:scale-105 focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex size-8 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-primary text-xs font-semibold text-primary-foreground transition-transform duration-tap hover:scale-105 focus-visible:outline-2 focus-visible:outline-ring"
         >
-          {initialsOf(session.user.name)}
+          {session.user.image ? (
+            <Image
+              src={session.user.image}
+              alt=""
+              width={32}
+              height={32}
+              className="size-8 object-cover"
+            />
+          ) : (
+            initialsOf(session.user.name)
+          )}
         </button>
       </DropdownMenuTrigger>
 

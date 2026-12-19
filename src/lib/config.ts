@@ -9,4 +9,6 @@ export const env = {
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   /** `1` = contract mock adapter while the backend is unimplemented (plan §5.2) */
   useMocks: process.env.NEXT_PUBLIC_USE_MOCKS === "1",
+  /** ImgBB public key — browser uploads images straight to ImgBB (never via Express) */
+  imgbbKey: process.env.NEXT_PUBLIC_IMGBB_API_KEY ?? "",
 } as const;
