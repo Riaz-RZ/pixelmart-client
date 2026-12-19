@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { use, useState } from "react";
 import { toast } from "sonner";
 
 import { SocialSignIn } from "@/components/auth/social-sign-in";
@@ -22,17 +22,25 @@ function safeNext(value: string | null): string | null {
  * Sign-in (plan §7.5): `signIn.email` → warm the API JWT → route to `next`
  * (or `/dashboard`, which then routes by role per ROUTE_MAP §11).
  * Password rule is enforced server-side; the hint mirrors it (plan §7.1).
+ *
+ * `?blocked=1` is the landing spot after the global blocked dialog signs a
+ * blocked account out (plan §13.3) — the notice explains why they can't get
+ * back in until an admin unblocks them.
  */
-export default function LoginPage() {
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ blocked?: string; next?: string }>;
+}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  const { blocked, next: nextParam } = use(searchParams);
+  const showBlockedNotice = blocked === "1";
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const next = safeNext(
-      new URLSearchParams(window.location.search).get("next"),
-    );
+    const next = safeNext(nextParam ?? null);
 
     setPending(true);
     const { error } = await signIn.email({
@@ -62,6 +70,20 @@ export default function LoginPage() {
           Sign in to your PixelMart account
         </p>
       </div>
+
+      {showBlockedNotice ? (
+        <div
+          role="alert"
+          className="rounded-sm border border-destructive/30 bg-destructive/5 p-3 text-sm"
+        >
+          <p className="font-semibold text-destructive">Account blocked</p>
+          <p className="mt-1 text-muted-foreground">
+            This account has been blocked by an administrator, so you
+            can&apos;t sign in or use PixelMart. Contact support if you think
+            this is a mistake.
+          </p>
+        </div>
+      ) : null}
 
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-1.5">

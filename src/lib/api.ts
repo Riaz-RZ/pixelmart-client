@@ -1,4 +1,5 @@
 import { env } from "@/lib/config";
+import { notifyAccountBlocked } from "@/lib/blocked";
 import { clearJwtToken, getJwtToken } from "@/lib/jwt-token";
 import type { ApiEnvelope, ApiErrorBody, ErrorCode } from "@/types/api";
 
@@ -58,7 +59,7 @@ async function toApiError(res: Response): Promise<ApiError> {
   }
   const retryAfterHeader = res.headers.get("Retry-After");
   const retryAfter = retryAfterHeader ? Number(retryAfterHeader) : undefined;
-  return new ApiError(
+  const error = new ApiError(
     res.status,
     body?.code,
     body?.message ?? `Request failed with status ${res.status}.`,
@@ -67,6 +68,10 @@ async function toApiError(res: Response): Promise<ApiError> {
       retryAfter: Number.isFinite(retryAfter) ? retryAfter : undefined,
     },
   );
+  // Plan §13.3: any `ACCOUNT_BLOCKED` anywhere raises the global dialog
+  // (sign out → /login) — callers never handle it themselves.
+  if (error.code === "ACCOUNT_BLOCKED") notifyAccountBlocked();
+  return error;
 }
 
 async function request<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
@@ -123,12 +128,14 @@ async function request<T>(path: string, init: ApiRequestInit = {}): Promise<T> {
 
   const envelope = (await res.json()) as ApiEnvelope<T> | ApiErrorBody;
   if (!envelope.success) {
-    throw new ApiError(
+    const error = new ApiError(
       res.status,
       (envelope as ApiErrorBody).code,
       (envelope as ApiErrorBody).message,
       { data: (envelope as ApiErrorBody).data },
     );
+    if (error.code === "ACCOUNT_BLOCKED") notifyAccountBlocked();
+    throw error;
   }
   return envelope.data;
 }

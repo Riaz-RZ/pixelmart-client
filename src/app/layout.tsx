@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 
+import { BlockedDialog } from "@/components/auth/blocked-dialog";
 import { MotionProvider } from "@/components/providers/motion-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
@@ -48,6 +49,7 @@ export default function RootLayout({
         <ThemeProvider>
           <QueryProvider>
             <MotionProvider>{children}</MotionProvider>
+            <BlockedDialog />
           </QueryProvider>
           <Toaster />
         </ThemeProvider>

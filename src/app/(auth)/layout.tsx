@@ -7,13 +7,15 @@ import { getSession } from "@/lib/session";
 
 /**
  * Centred auth card shell (ROUTE_MAP §4). Already signed-in visitors are
- * sent to their own dashboard root instead of seeing the form again.
+ * sent to their own dashboard root instead of seeing the form again —
+ * except blocked accounts, which are held here so the login page can show
+ * the blocked notice (`?blocked=1`) without looping back to the dashboard.
  */
 export default async function AuthLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const session = await getSession();
-  if (session) {
+  if (session && session.user.status !== "blocked") {
     const role = isRole(session.user.role) ? session.user.role : "buyer";
     redirect(getDashboardRoot(role));
   }

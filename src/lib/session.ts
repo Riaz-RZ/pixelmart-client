@@ -39,6 +39,13 @@ export async function requireAuth() {
     redirect(`/login?next=${encodeURIComponent(pathname)}`);
   }
 
+  // Blocked accounts lose every protected page immediately (plan §13.3 /
+  // ROUTE_MAP §11). The login page explains why; Express still enforces
+  // this per API request — this redirect is the UX mirror only.
+  if (session.user.status === "blocked") {
+    redirect("/login?blocked=1");
+  }
+
   return session;
 }
 
