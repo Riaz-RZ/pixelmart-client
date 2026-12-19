@@ -9,7 +9,7 @@ digital-product marketplace. This file is the *rules*; the docs are the *spec*:
 | [`docs/ROUTE_MAP.md`](docs/ROUTE_MAP.md) | every route, guard, state, endpoint mapping, nav matrix |
 | [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) | brand, tokens, component/layout/a11y specs |
 | [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md) | backend questions — check status before building affected features |
-| `../pixelmart-server/docs/API_CONTRACT.md` + `openapi.yaml` | 78-endpoint contract (source of truth) |
+| `../pixelmart-server/docs/API_CONTRACT.md` + `openapi.yaml` | 76-endpoint contract (source of truth) |
 
 ---
 
@@ -53,6 +53,9 @@ lucide-react · recharts (dashboards only).
 - Tailwind 4: `@import "tailwindcss"`, `@theme inline`, `@custom-variant dark` in
   `globals.css`. All visual values come from tokens (DESIGN_SYSTEM §2).
 - shadcn/ui: `components.json` present; extend primitives with `cva`, don't fork them.
+- shadcn-installed Radix primitives in use: dialog, dropdown-menu, label, popover, slot
+  (`@radix-ui/react-*` in package.json) — popover powers the admin user status menu.
+  Don't add further packages without a stated reason (§13).
 
 ## 2. Next.js conventions
 
