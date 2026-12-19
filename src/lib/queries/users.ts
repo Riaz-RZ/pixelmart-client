@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiGet, apiPost } from "@/lib/api";
+import { apiGet, apiPatch, apiPost } from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
 import { queryKeys } from "@/lib/queries/keys";
-import type { SellerApplication } from "@/types/models";
+import type { SellerApplication, User } from "@/types/models";
 
 /** `GET /api/seller-applications/me` response (contract §6.6). */
 export type ApplicationStatusData = {
@@ -48,6 +49,40 @@ export function useSubmitSellerApplication() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.users.application,
       });
+    },
+  });
+}
+
+/** Own profile — `GET /api/users/me` (contract §6.3). */
+export function useProfile() {
+  return useQuery({
+    queryKey: queryKeys.users.me,
+    queryFn: () => apiGet<{ user: User }>("/api/users/me"),
+    staleTime: 60_000,
+  });
+}
+
+/** Allowlisted profile patch (server drops everything else — plan §6.5). */
+export type ProfilePatch = {
+  name?: string;
+  phone?: string;
+  bio?: string;
+  image?: string;
+};
+
+/**
+ * `PATCH /api/users/me`. The fresh user lands straight in the query cache
+ * and the Better Auth session is refetched with `disableCookieCache` so the
+ * navbar reflects the change too (ROUTE_MAP §7).
+ */
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: ProfilePatch) =>
+      apiPatch<{ user: User }>("/api/users/me", patch),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.users.me, data);
+      void authClient.getSession({ query: { disableCookieCache: true } });
     },
   });
 }
