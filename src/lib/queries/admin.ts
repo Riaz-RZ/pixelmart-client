@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiDelete, apiGet, apiPatch } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
 import { queryKeys } from "@/lib/queries/keys";
 import type { Pagination } from "@/types/api";
 import type {
   AdminStats,
+  Coupon,
   Order,
   OrderStatus,
   PaymentSummary,
@@ -251,6 +252,57 @@ export function useRestoreAdminReview() {
   return useMutation({
     mutationFn: (id: string) =>
       apiPatch<{ review: Review }>(`/api/admin/reviews/${id}/restore`, {}),
+    onSuccess: invalidate,
+  });
+}
+
+/** Coupons are a plain array (no pagination) — contract §6.11. */
+export function useAdminCoupons() {
+  return useQuery({
+    queryKey: queryKeys.admin.coupons,
+    queryFn: () => apiGet<{ coupons: Coupon[] }>("/api/admin/coupons"),
+  });
+}
+
+export function useCreateCoupon() {
+  const invalidate = useAdminInvalidation();
+  return useMutation({
+    mutationFn: (body: {
+      code: string;
+      type: "percent" | "fixed";
+      value: number;
+      expiresAt: string;
+      usageLimit: number;
+      active?: boolean;
+    }) => apiPost<{ coupon: Coupon }>("/api/admin/coupons", body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateCoupon() {
+  const invalidate = useAdminInvalidation();
+  return useMutation({
+    mutationFn: ({
+      id,
+      ...patch
+    }: {
+      id: string;
+      code?: string;
+      type?: "percent" | "fixed";
+      value?: number;
+      expiresAt?: string;
+      usageLimit?: number;
+      active?: boolean;
+    }) => apiPatch<{ coupon: Coupon }>(`/api/admin/coupons/${id}`, patch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteCoupon() {
+  const invalidate = useAdminInvalidation();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiDelete<{ deleted: boolean }>(`/api/admin/coupons/${id}`),
     onSuccess: invalidate,
   });
 }

@@ -299,6 +299,21 @@ export type PaymentSummary = {
   validatedAt: string | null;
 };
 
+/**
+ * §6.11 — optional coupon feature. Definitions are embedded on the platform
+ * admin's `user.platform.coupons` (no seventh collection — AGENTS §2).
+ */
+export type Coupon = {
+  _id: string;
+  code: string;
+  type: "percent" | "fixed";
+  value: number;
+  expiresAt: string;
+  usageLimit: number;
+  usedCount: number;
+  active: boolean;
+};
+
 /** §5.8c — admin dashboard overview. */
 export type AdminStats = {
   totals: {
