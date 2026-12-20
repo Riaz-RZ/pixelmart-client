@@ -13,13 +13,23 @@ import { NextResponse, type NextRequest } from "next/server";
  *   (the `/dashboard` role branch in ROUTE_MAP §11 needs it).
  */
 
-const SESSION_COOKIE = "better-auth.session_token";
+/**
+ * Better Auth names the session cookie `__Secure-better-auth.session_token`
+ * on HTTPS origins (production) but bare `better-auth.session_token` on
+ * http://localhost (dev) — accept both, or every production dashboard
+ * request bounces to /login even right after a successful sign-in.
+ */
+const SESSION_COOKIES = [
+  "better-auth.session_token",
+  "__Secure-better-auth.session_token",
+];
 
 export function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", request.nextUrl.pathname);
 
-  if (!request.cookies.has(SESSION_COOKIE)) {
+  const hasSession = SESSION_COOKIES.some((name) => request.cookies.has(name));
+  if (!hasSession) {
     const login = new URL("/login", request.url);
     login.searchParams.set(
       "next",
