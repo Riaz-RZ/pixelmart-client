@@ -432,8 +432,65 @@ function byIdsHandler(ctx: MockCtx): MockResult {
   return { data: { products } };
 }
 
-type CheckoutItem = { productId?: unknown; quantity?: unknown };
-type CheckoutBody = { items?: unknown; couponCode?: unknown };
+/**
+ * AI recommendations mock (contract §6.16): keyword-score the approved
+ * catalog instead of calling a provider — same response shape, so the UI
+ * can't tell mock from Express. Always "succeeds"; the 502 fallback path
+ * is exercised against the real API.
+ */
+function aiRecommendationsHandler(ctx: MockCtx): MockResult {
+  const body =
+    typeof ctx.body === "object" && ctx.body !== null
+      ? (ctx.body as { query?: unknown; limit?: unknown })
+      : {};
+  const query = typeof body.query === "string" ? body.query.trim() : "";
+  if (query.length < 2 || query.length > 300) {
+    throw validationError("query must be between 2 and 300 characters.");
+  }
+  const limit =
+    body.limit === undefined
+      ? 6
+      : typeof body.limit === "number" &&
+          Number.isInteger(body.limit) &&
+          body.limit >= 1 &&
+          body.limit <= 12
+        ? body.limit
+        : (() => {
+            throw validationError("limit must be an integer between 1 and 12.");
+          })();
+
+  const terms = query.toLowerCase().split(/\s+/).filter((term) => term.length > 1);
+  const score = (product: Product) => {
+    const haystack =
+      `${product.name} ${product.category} ${product.tags.join(" ")} ${product.shortDescription}`.toLowerCase();
+    return terms.reduce(
+      (total, term) => total + (haystack.includes(term) ? 1 : 0),
+      0,
+    );
+  };
+
+  const ranked = getDb()
+    .products.filter((p) => p.status === "approved")
+    .map((product) => ({ product, score: score(product) }))
+    .filter((entry) => entry.score > 0)
+    .sort(
+      (a, b) => b.score - a.score || b.product.totalSales - a.product.totalSales,
+    )
+    .slice(0, limit)
+    .map((entry) => entry.product);
+
+  return {
+    data: {
+      source: "ai",
+      products: ranked,
+      ...(ranked.length > 0
+        ? { explanation: `Top keyword matches for “${query}”.` }
+        : {}),
+    },
+  };
+}
+
+type CheckoutItem = { productId?: unknown; quantity?: unknown };type CheckoutBody = { items?: unknown; couponCode?: unknown };
 
 const mockCheckoutSessions = new Map<string, { createdAt: number; orderId: string }>();
 const mockOrders: Order[] = [];
@@ -1782,6 +1839,7 @@ export const mockRoutes: MockRoute[] = [
   { method: "GET", pattern: "/api/sellers/featured", handler: featuredSellersHandler },
   { method: "GET", pattern: "/api/sellers/:id", handler: sellerDetailHandler },
   { method: "GET", pattern: "/api/reviews/featured", handler: featuredReviewsHandler },
+  { method: "POST", pattern: "/api/ai/recommendations", handler: aiRecommendationsHandler },
   { method: "POST", pattern: "/api/orders/checkout", handler: checkoutHandler },
   { method: "GET", pattern: "/api/orders", handler: ownOrdersHandler },
   { method: "GET", pattern: "/api/orders/:id", handler: ownOrderDetailHandler },
