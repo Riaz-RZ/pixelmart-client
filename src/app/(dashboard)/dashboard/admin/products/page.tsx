@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/dashboard/page-header";
+import { PaginationBar } from "@/components/catalog/pagination-bar";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -64,6 +65,7 @@ export default function AdminProductsPage() {
         </select>
       </div>
       {products.isLoading ? <div className="space-y-3">{[1,2,3].map((item)=><Skeleton key={item} className="h-28 w-full" />)}</div> : products.error ? <ErrorState onRetry={() => void products.refetch()} /> : (products.data?.products.length ?? 0) === 0 ? <Card><EmptyState title="No products found" description="Change the moderation filters." /></Card> : (
+        <>
         <div className="space-y-3">
           {products.data?.products.map((product) => (
             <Card key={product._id} className="p-5">
@@ -93,6 +95,14 @@ export default function AdminProductsPage() {
             </Card>
           ))}
         </div>
+        {products.data?.pagination ? (
+          <PaginationBar
+            pagination={products.data.pagination}
+            searchParams={params}
+            basePath="/dashboard/admin/products"
+          />
+        ) : null}
+        </>
       )}
     </div>
   );

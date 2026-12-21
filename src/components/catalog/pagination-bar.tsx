@@ -7,9 +7,11 @@ import type { Pagination } from "@/types/api";
 export function PaginationBar({
   pagination,
   searchParams,
+  basePath = "/products",
 }: {
   pagination: Pagination;
   searchParams: URLSearchParams;
+  basePath?: string;
 }) {
   if (pagination.totalPages <= 1) return null;
 
@@ -17,11 +19,11 @@ export function PaginationBar({
     const next = new URLSearchParams(searchParams.toString());
     if (page <= 1) next.delete("page");
     else next.set("page", String(page));
-    return `/products${next.toString() ? `?${next.toString()}` : ""}`;
+    return `${basePath}${next.toString() ? `?${next.toString()}` : ""}`;
   }
 
   return (
-    <nav aria-label="Catalog pages" className="mt-8 flex items-center justify-between">
+    <nav aria-label="Pagination" className="mt-8 flex items-center justify-between">
       {pagination.page <= 1 ? (
         <span aria-disabled="true" className={cn(buttonVariants({ variant: "secondary" }), "pointer-events-none opacity-50")}>
           Previous
