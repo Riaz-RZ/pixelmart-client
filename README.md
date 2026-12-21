@@ -27,7 +27,9 @@ Built with **Next.js 16, React 19 and Tailwind CSS 4**, authentication is handle
 
 - **Auth & roles:** email sign-up/sign-in (password rules: ≥6 chars, 1 upper, 1 lower),
   Google sign-in, JWT minting for the API, role-aware guards — blocked accounts are
-  signed out immediately with an explanation.
+  signed out immediately with an explanation. The MongoDB connection behind Better Auth
+  **self-heals after a failed cold start**, so a transient database blip never wedges
+  a warm serverless instance.
 - **Explore:** server-driven catalog with search, category/price/rating/software
   filters, four sort modes, pagination — plus featured/trending/recent sections and
   seller profiles.
@@ -42,8 +44,8 @@ Built with **Next.js 16, React 19 and Tailwind CSS 4**, authentication is handle
 - **Seller dashboard:** product CRUD with ImgBB cover uploads, moderation status +
   rejection reasons, sales/earnings/stats charts, reviews.
 - **Admin dashboard:** platform stats, user role/block management (last-admin guard),
-  seller-application review, product moderation, order/payment/review management,
-  coupon CRUD.
+  seller-application review, product moderation with paginated lists, order/payment/
+  review management, coupon CRUD.
 - **Optional features:** wishlist, product comparison, platform coupons.
 - **Polish:** design-system components, staggered motion (capped), toasts, skeleton
   and empty/error states on every surface.
