@@ -47,8 +47,10 @@ Built with **Next.js 16, React 19 and Tailwind CSS 4**, authentication is handle
   verified revenue, monthly revenue, registration and category-distribution charts;
   user role/block management (last-admin guard), seller-application review, product
   moderation with paginated lists, order/payment/review management, coupon CRUD.
-- **Home:** hero search that pushes `/products?q=…`, featured/trending/recent strips,
-  featured creators, buyer reviews and trust sections — all server-rendered.
+- **Home:** hero search that pushes `/products?q=…`, a floating constellation of
+  featured-product tiles behind the hero copy (decorative, lg+, reduced-motion
+  aware), featured/trending/recent strips, featured creators, buyer reviews and
+  trust sections — all server-rendered.
 - **Optional features:** wishlist and platform coupons (both validated on the backend).
 - **Polish:** design-system components, staggered motion (capped), toasts, skeleton
   and empty/error states on every surface.

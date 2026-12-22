@@ -44,6 +44,12 @@ digital-product marketplace. This file is the *rules*; the docs are the *spec*:
   (the navbar carries navigation/account actions), product cards show a category
   eyebrow, the trust band is the four brief pillars, and the admin overview renders
   seven stat cards plus revenue, registration and category-distribution charts.
+  The hero's floating product-tile backdrop (`hero-backdrop.tsx`) is decorative
+  only: `aria-hidden` + `pointer-events-none`, real featured thumbnails, lazy
+  images (never competing with the H1 for LCP), a veil on `var(--color-background)`
+  for contrast in both themes, `hidden lg:block` (accent tile `xl`-only), and
+  `motion-reduce:animate-none` on the drift. It must never receive focus,
+  intercept clicks, or delay the static hero copy.
 
 ---
 
