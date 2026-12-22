@@ -42,7 +42,15 @@ export default async function ProductsPage({
     `/api/products?${apiParams.toString()}`,
   );
   const requestedPage = Number(singleParam(params.page) ?? "1");
-  if (Number.isInteger(requestedPage) && requestedPage > data.pagination.totalPages) {
+  // Clamp an out-of-range page back to a valid URL. An empty result set has
+  // totalPages === 0, so the threshold must be at least 1 — otherwise a
+  // normal page-1 request (every search with no matches) would redirect to
+  // the URL it is already on and blank the page before the empty state can
+  // render.
+  if (
+    Number.isInteger(requestedPage) &&
+    requestedPage > Math.max(data.pagination.totalPages, 1)
+  ) {
     const safeParams = new URLSearchParams(apiParams.toString());
     safeParams.delete("page");
     safeParams.delete("limit");
