@@ -1,13 +1,19 @@
 import Link from "next/link";
 
 import { CategoryChips } from "@/components/home/category-chips";
+import { SearchBar } from "@/components/layout/search-bar";
 import { Button } from "@/components/ui/button";
 import type { Category } from "@/types/models";
 
 /**
  * Home hero (DESIGN_SYSTEM §2.3 — `display` face at 40→60px, used once
- * per page) with the primary catalog CTA and category quick-links.
- * Static on purpose: it is the LCP element and must paint immediately.
+ * per page) with the catalog search, the primary CTA and category
+ * quick-links.
+ *
+ * The search is a `SearchBar` sized up for the banner: submitting pushes
+ * `/products?q=…`, so the Explore page opens with the keyword applied and
+ * editable. The copy around it is static on purpose — it is the LCP
+ * element and must paint immediately.
  */
 export function Hero({ categories }: { categories: Category[] }) {
   return (
@@ -23,7 +29,15 @@ export function Hero({ categories }: { categories: Category[] }) {
           Templates, UI kits, icons and mockups from working designers —
           reviewed, versioned and ready to use.
         </p>
-        <div className="mt-8 flex flex-wrap items-center gap-3">
+
+        <SearchBar
+          size="lg"
+          label="Search the marketplace"
+          placeholder="Search by product, creator, software or asset type…"
+          className="mt-7 max-w-xl"
+        />
+
+        <div className="mt-6 flex flex-wrap items-center gap-3">
           <Button asChild size="lg">
             <Link href="/products">Explore products</Link>
           </Button>

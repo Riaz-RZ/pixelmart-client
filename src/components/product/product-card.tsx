@@ -3,15 +3,21 @@ import Link from "next/link";
 
 import { Price } from "@/components/product/price";
 import { RatingStars } from "@/components/product/rating-stars";
+import { CATEGORIES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { ProductSummary } from "@/types/models";
 
+/** Category enum value → display label (falls back to the raw value). */
+function categoryLabel(value: string) {
+  return CATEGORIES.find((item) => item.value === value)?.label ?? value;
+}
+
 /**
- * ProductCard (DESIGN_SYSTEM §5.1): 4:3 image with badge slot → title
- * (2-line clamp) → seller → footer row Price + RatingStars. The whole
- * card is one `<Link>`; hover lifts 2px and scales the image 1.03.
- * Purchase/wishlist actions land with Phases 5/6 (role-aware) — the card
- * itself is role-neutral markup.
+ * ProductCard (DESIGN_SYSTEM §5.1): 4:3 image with badge slot → category
+ * eyebrow → title (2-line clamp) → seller → footer row Price +
+ * RatingStars. The whole card is one `<Link>`; hover lifts 2px and
+ * scales the image 1.03. Purchase/wishlist actions land with Phases 5/6
+ * (role-aware) — the card itself is role-neutral markup.
  */
 export function ProductCard({
   product,
@@ -55,7 +61,10 @@ export function ProductCard({
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="line-clamp-2 font-display text-base font-semibold leading-snug">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          {categoryLabel(product.category)}
+        </p>
+        <h3 className="mt-1 line-clamp-2 font-display text-base font-semibold leading-snug">
           {product.name}
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">{product.sellerName}</p>

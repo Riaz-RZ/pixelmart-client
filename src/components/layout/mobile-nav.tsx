@@ -8,7 +8,6 @@ import { CartBadge } from "@/components/layout/cart-badge";
 import { Logo } from "@/components/layout/logo";
 import { NAV_LINKS } from "@/components/layout/nav-links";
 import { NavCta } from "@/components/layout/nav-cta";
-import { SearchBar } from "@/components/layout/search-bar";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import { Button } from "@/components/ui/button";
@@ -22,8 +21,8 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * Full-height mobile menu (DESIGN_SYSTEM §9.1, < lg): nav links, search,
- * auth actions — cart and theme stay one tap away.
+ * Full-height mobile menu (DESIGN_SYSTEM §9.1, < lg): nav links, auth
+ * actions — cart and theme stay one tap away.
  */
 export function MobileNav() {
   const pathname = usePathname();
@@ -66,7 +65,6 @@ export function MobileNav() {
         </nav>
 
         <div className="mt-auto space-y-4 border-t border-border pt-4">
-          <SearchBar />
           <NavCta className="w-full" />
           <div className="flex items-center justify-between">
             <CartBadge />

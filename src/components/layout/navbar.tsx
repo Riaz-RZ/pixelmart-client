@@ -9,7 +9,6 @@ import { Logo } from "@/components/layout/logo";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { NAV_LINKS } from "@/components/layout/nav-links";
 import { NavCta } from "@/components/layout/nav-cta";
-import { SearchBar } from "@/components/layout/search-bar";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import { cn } from "@/lib/utils";
@@ -17,7 +16,10 @@ import { cn } from "@/lib/utils";
 /**
  * Public navbar (DESIGN_SYSTEM §9.1): sticky, blurred, hairline bottom,
  * 64px tall; shadow after 8px scroll (never hides — cart stays reachable);
- * search ≥ lg; full links ≥ lg; hamburger < lg.
+ * full links ≥ lg; hamburger < lg.
+ *
+ * No search here — search lives in the home hero (`Hero`), so the bar
+ * stays focused on navigation and account actions.
  */
 export function Navbar() {
   const pathname = usePathname();
@@ -70,7 +72,6 @@ export function Navbar() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          <SearchBar className="hidden lg:block" />
           <NavCta />
           <ThemeToggle />
           <CartBadge />

@@ -1,28 +1,39 @@
-import { Download, ShieldCheck, Sparkles } from "lucide-react";
+import { Download, FileText, ShieldCheck, Store } from "lucide-react";
 
 import { SectionHeading } from "@/components/home/section-heading";
 import { FadeUp } from "@/components/motion/fade-up";
 import { Stagger, StaggerItem } from "@/components/motion/stagger";
 import { Card, CardContent } from "@/components/ui/card";
 
+/**
+ * The four trust pillars from the assignment brief: secure purchases,
+ * instant downloads, creator-friendly selling tools and transparent
+ * product information.
+ */
 const FEATURES = [
   {
     icon: ShieldCheck,
-    title: "Verified creators",
+    title: "Secure purchases",
     description:
-      "Every seller is reviewed before their work lands in the catalog.",
+      "Checkout runs through Stripe and every payment is verified server-side by a signed webhook — prices and roles are never trusted from the browser.",
   },
   {
     icon: Download,
     title: "Instant downloads",
     description:
-      "Pay once, download immediately — files stay available in your dashboard.",
+      "Pay once and your asset is unlocked right away, with every purchase kept in your dashboard for later.",
   },
   {
-    icon: Sparkles,
-    title: "AI-assisted discovery",
+    icon: Store,
+    title: "Creator-friendly selling",
     description:
-      "Describe what you need and get a shortlist of matching assets.",
+      "List a product in minutes, moderate it with your admin team, and track sales, commission and net earnings on one dashboard.",
+  },
+  {
+    icon: FileText,
+    title: "Transparent product info",
+    description:
+      "Honest pricing, discount history, ratings and buyer reviews on every listing — you always know what you are getting.",
   },
 ] as const;
 
@@ -41,7 +52,7 @@ export function FeaturesSection() {
             title="Why PixelMart"
             description="A marketplace that behaves like a tool, not a bazaar."
           />
-          <Stagger className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+          <Stagger className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
             {FEATURES.map((feature) => (
               <StaggerItem key={feature.title}>
                 <Card className="h-full border-primary/10">
