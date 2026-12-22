@@ -87,7 +87,7 @@ route handler in the app. Serves `sign-up/email`, `sign-in/email`, `sign-in/soci
 
 | Param | Type | Values | UI control |
 |---|---|---|---|
-| `q` | string | 2–100 chars | navbar/hero search + toolbar search (debounced 300ms) |
+| `q` | string | 2–100 chars | hero search + toolbar search (debounced 300ms) |
 | `category` | enum | 11 values from `GET /api/categories` | filter sidebar select |
 | `minPrice` / `maxPrice` | number ≥ 0 | — | price range inputs/slider |
 | `minRating` | int | 1–5 | star filter |

@@ -43,10 +43,13 @@ Built with **Next.js 16, React 19 and Tailwind CSS 4**, authentication is handle
   application.
 - **Seller dashboard:** product CRUD with ImgBB cover uploads, moderation status +
   rejection reasons, sales/earnings/stats charts, reviews.
-- **Admin dashboard:** platform stats, user role/block management (last-admin guard),
-  seller-application review, product moderation with paginated lists, order/payment/
-  review management, coupon CRUD.
-- **Optional features:** wishlist, product comparison, platform coupons.
+- **Admin dashboard:** overview with user/seller/buyer counts, pending approvals,
+  verified revenue, monthly revenue, registration and category-distribution charts;
+  user role/block management (last-admin guard), seller-application review, product
+  moderation with paginated lists, order/payment/review management, coupon CRUD.
+- **Home:** hero search that pushes `/products?q=…`, featured/trending/recent strips,
+  featured creators, buyer reviews and trust sections — all server-rendered.
+- **Optional features:** wishlist and platform coupons (both validated on the backend).
 - **Polish:** design-system components, staggered motion (capped), toasts, skeleton
   and empty/error states on every surface.
 

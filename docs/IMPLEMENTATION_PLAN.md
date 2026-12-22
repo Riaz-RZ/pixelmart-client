@@ -612,7 +612,9 @@ server rendering.
    and `total` from the API (`total` already reflects filters — B7).
 6. **`loading.tsx`** in the segment renders `SkeletonGrid` (same card geometry as the real
    grid so there is no layout shift).
-7. Navbar search and home hero both navigate to `/products?q=…` (debounced, min 2 chars).
+7. The home hero search navigates to `/products?q=…`; the toolbar edits that same param
+   in place (debounced, min 2 chars). Search lives only in the hero — the navbar carries
+   navigation and account actions.
 
 ---
 

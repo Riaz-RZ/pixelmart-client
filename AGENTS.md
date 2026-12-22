@@ -40,6 +40,10 @@ digital-product marketplace. This file is the *rules*; the docs are the *spec*:
   downloads are implemented by the v2 backend; do not restore it as a placeholder.
 - Phase 9 includes admin user, application, product, order, payment and review
   management. Payment/order status mutations remain forbidden in the frontend.
+- Home page and admin overview are spec-aligned: search lives **only in the hero**
+  (the navbar carries navigation/account actions), product cards show a category
+  eyebrow, the trust band is the four brief pillars, and the admin overview renders
+  seven stat cards plus revenue, registration and category-distribution charts.
 
 ---
 
@@ -197,7 +201,9 @@ Edge cases that must not regress: role change mid-session (refetch session, nav 
 purchase affordances disappear), blocked account (`ACCOUNT_BLOCKED` dialog + sign out),
 Stripe webhook slower than poller (stuck "processing", never error), double-submit
 (disabled while pending), AI 429 (visible countdown), rate-limited/failed AI 502 (fallback
-`data` only if present).
+`data` only if present), **empty catalog result set** (`totalPages === 0`: page 1 must
+render `EmptyState` — the page clamp in `(root)/products/page.tsx` must never redirect a
+request to the URL it is already on, or the page blanks before the empty state mounts).
 
 ## 8. Responsive design
 
