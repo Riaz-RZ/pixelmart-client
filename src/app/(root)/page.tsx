@@ -45,7 +45,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero categories={categories.categories} />
+      <Hero categories={categories.categories} products={featured.products} />
 
       <ProductSection
         id="featured"

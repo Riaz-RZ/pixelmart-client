@@ -166,6 +166,19 @@
   }
 }
 
+/* Home hero backdrop: each product tile bobs on its own phase (negative
+   animation-delay set inline) so the constellation never moves in lockstep.
+   Animates the native `translate` property so the tile's Tailwind `rotate`
+   is untouched; disabled per-tile with `motion-reduce:animate-none`. */
+@keyframes hero-drift {
+  0% {
+    translate: 0 -8px;
+  }
+  100% {
+    translate: 0 10px;
+  }
+}
+
 /* ---------------------------------------------------------------------------
    Base
 --------------------------------------------------------------------------- */
